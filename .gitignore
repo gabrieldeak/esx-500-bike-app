@@ -1,5 +1,19 @@
+# Dependencies
 node_modules/
+
+# Generated native projects (recreate with npm run ios:setup / npx cap add android)
 ios/
 android/
+
+# Build output: built locally by npm run build and in CI for GitHub Pages
+www/app.js
+
+# Ride exports and secrets
+*.fit
+.env*
+
+# OS / editor / logs
 .DS_Store
+.vscode/
+.idea/
 *.log

@@ -17,18 +17,29 @@ The bike protocol (service `FFF0`, writes to `FFF2`, data on `FFF1`) comes from 
 | `www/` | The built web app. `www/app.js` is generated from `src/main.js`; don't edit it by hand. |
 | `scripts/setup-ios.sh` | One-time iPad project setup. |
 | `assets/icon-only.png` | App icon source. |
+| `docs/protocol.md` | Bike Bluetooth protocol notes. |
+| `tools/ble-probe.html` | Read-only GATT probe used to find the bike's services. |
+| `.github/workflows/pages.yml` | Builds and deploys the web app to GitHub Pages on every push to `main`. |
 
-After editing `src/main.js`, run `npm install` (first time only) and then `npm run build`.
+## Development
+
+```
+npm install       # first time only
+npm run build     # src/main.js → www/app.js (git-ignored; CI builds it for Pages)
+npm run serve     # http://localhost:8080
+```
+
+`ios/`, `android/` and `www/app.js` are generated and not committed.
 
 ## Android: install the web app
 
-Web Bluetooth needs HTTPS. GitHub Pages is free:
+Web Bluetooth needs HTTPS. GitHub Pages is free and deploys automatically:
 
-1. Create a public GitHub repo, e.g. `esx500`.
-2. Upload the **contents of `www/`** to it, so that `index.html` is at the top level.
-3. Go to the repo's Settings → Pages, set Source to "Deploy from a branch", choose `main` and `/ (root)`, then save.
-4. On the Android phone, open `https://<your-username>.github.io/esx500/` in Chrome.
-5. Open the ⋮ menu and choose **Add to Home screen** (or **Install app**).
+1. Push this repo to GitHub (it must be public for free Pages).
+2. In the repo's Settings → Pages, set Source to **GitHub Actions** (one time only).
+   From then on, every push to `main` runs `.github/workflows/pages.yml`, which builds `src/main.js` and publishes `www/`.
+3. On the Android phone, open `https://<your-username>.github.io/<repo-name>/` in Chrome.
+4. Open the ⋮ menu and choose **Add to Home screen** (or **Install app**).
 
 When you change files later, also bump `VERSION` in `www/sw.js` so phones pick up the update.
 
@@ -43,7 +54,7 @@ Install **Bluefy – Web BLE Browser** from the App Store and open the same GitH
 You need Xcode (from the Mac App Store), Node.js, and the iPad plus a USB cable.
 
 ```
-cd esx500-app
+cd esx-500-bike-app
 npm run ios:setup
 ```
 

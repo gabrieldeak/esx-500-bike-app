@@ -30,12 +30,27 @@ the target level (0..23).
 
 ## Next task: activity sync
 
-The owner wants rides synced to **Strava** and **Garmin Connect**. Agreed direction (not yet built):
+The owner wants rides synced to **Strava** and **Garmin Connect**. Decided 2026-12-06 (not yet built):
 
-1. Record one sample per second during a ride: power, cadence, speed, HR, distance, level.
-2. Generate a FIT activity file (sport cycling, sub-sport indoor_cycling) in JS. A TCX fallback is acceptable.
-3. Strava: OAuth with the owner's own Strava API app (client ID and secret entered in settings), scope
-   `activity:write`, then POST the file to `/api/v3/uploads`. Watch for CORS on `/oauth/token` from the
-   browser. Inside Capacitor, `CapacitorHttp` avoids CORS.
-4. Garmin: no public upload API for individuals, so save or share the FIT file and import it by hand at
-   connect.garmin.com → Import Data. Use the Web Share API, or Capacitor Filesystem/Share in the native app.
+- **Recording:** starts on Start for a P1–P12 program and ends on Finish/Stop. No recording for free rides or
+  "Test a level". One sample per second: power, cadence, speed, HR (left out when 0), distance (speed added up
+  each second, because the bike sends no distance). Pauses are marked with FIT timer stop/start events.
+  Seconds while Bluetooth is disconnected are left out, not filled with zeros. Rides under 60 s are thrown away.
+  The session summary includes the bike's kcal (bytes 7–8). The resistance level is not written to the file.
+- **File:** FIT only (no TCX), sport cycling, sub-sport indoor_cycling, built with `@garmin/fitsdk`.
+  One `node --test` test builds a file from fake samples and reads it back with the SDK's decoder.
+- **Storage:** only the last ride, in localStorage, kept until it is uploaded or saved. Starting a new ride over
+  an unsent one asks "Last ride not uploaded. Discard it?" first.
+- **Finish screen:** two buttons, Upload to Strava (PWA only) and Save/Share FIT. Nothing uploads automatically.
+- **Strava (PWA only):** the owner's own Strava API app. Client ID, secret and tokens live in localStorage,
+  set in a collapsible "Strava" settings section (Connect/Disconnect, status). Scope `activity:write`.
+  Sign-in returns to the GitHub Pages URL. Strava allows browser requests from any site
+  (`Access-Control-Allow-Origin: *` on `/oauth/token` and `/api/v3/uploads`, checked 2026-12-06), so no proxy
+  or CapacitorHttp is needed. Upload name: `ESX 500 · P3 · 30 min`, no description, account-default visibility.
+  The app checks `/uploads/:id` until the activity exists, then shows a link. A duplicate counts as uploaded.
+- **Garmin:** no public upload API for individuals. Save/Share the FIT file, then import it at
+  connect.garmin.com → Import Data. Share with `navigator.share({files})`, falling back to a download.
+  On iPad, add `@capacitor/filesystem` + `@capacitor/share` only if `navigator.share` fails inside the app.
+- **Owner setup (one time):** create an app at strava.com/settings/api and set its Authorization Callback Domain
+  to the GitHub Pages domain (`<user>.github.io`). Write this in `docs/`.
+- **Testing:** Strava sign-in, upload and Garmin import are tested by hand on the real bike.
