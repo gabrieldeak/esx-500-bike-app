@@ -47,8 +47,8 @@ individuals. Owner steps: `docs/activity-sync.md`. The FIT SDK grows `www/app.js
 - **File:** FIT only, cycling / indoor_cycling, `src/fit.js` with `@garmin/fitsdk`, round-trip tested by `npm test`.
 - **Storage:** the last finished ride (`esx500.ride`) until it is saved as FIT; a new ride over an unsaved one asks
   first. The ride in progress (`esx500.run`) is saved every 15 s, on pause, on segment change and on page hide; on
-  load the app offers Resume ride / Save what was recorded / Discard. Closed time counts as a pause in the file.
-- **Ride safety:** Stop and Finish need two taps (3 s window). A bike dropout pauses the ride ("bike" reason) and
-  reconnects every 3 s, resuming on success. Disconnecting the bike mid-ride asks first and pauses.
+  load the app offers Resume ride / End ride here / Discard. Closed time counts as a pause in the file.
+- **Ride safety:** Stop, Next/Finish, mid-ride Disconnect, Discard and anything that replaces an unsaved ride need two taps (3 s window, no confirm() dialogs). Readouts blank while the bike is lost. A bike dropout pauses the ride ("bike" reason) and
+  reconnects every 3 s, resuming on success. Disconnecting the bike mid-ride pauses.
 - **Share:** `navigator.share({files})`, falling back to a download. On iPad, add `@capacitor/filesystem` +
   `@capacitor/share` only if `navigator.share` fails inside the app.

@@ -13,7 +13,7 @@
 <title>ESX 500 Programs</title>
 <style>
 /* VOICE: gym console, direct. IDEA: the bike's own P1–P12 panel brought back. PICTURE: lit dot-matrix profile in real levels with a moving cursor. COLOUR: console black, LED white, Sportstech red. TYPE: system sans, tabular numbers. LAYOUT: connect bar, profile + readouts, program grid, settings. */
-:root{color-scheme:light dark;--bg:light-dark(#e9ecef,#121417);--panel:light-dark(#fff,#1d2125);--ink:light-dark(#111,#eef1f3);--mute:light-dark(#5a6168,#98a1a9);--red:#e1251b;--dim:light-dark(#cfd4d9,#30363c);--ok:light-dark(#0a7a3d,#4fd48a)}
+:root{color-scheme:light dark;--bg:light-dark(#e9ecef,#121417);--panel:light-dark(#fff,#1d2125);--ink:light-dark(#111,#eef1f3);--mute:light-dark(#5a6168,#98a1a9);--red:#e1251b;--dim:light-dark(#cfd4d9,#30363c);--edge:light-dark(#80878e,#6b737b);--ok:light-dark(#0a7a3d,#4fd48a)}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
@@ -22,9 +22,13 @@ h1{font-size:28px;line-height:1.1;margin:0}h2{font-size:18px;margin:0 0 10px}
 .mute{color:var(--mute)}.card{background:var(--panel);border-radius:12px;padding:16px;margin:14px 0}
 button,select,input{font:600 16px system-ui,-apple-system,sans-serif;min-height:44px;border-radius:8px}
 button{padding:0 18px;border:0;background:var(--red);color:#fff;cursor:pointer}
-button.sec{background:transparent;color:var(--ink);border:2px solid var(--dim)}
-button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-select,input{background:var(--bg);color:var(--ink);border:2px solid var(--dim);padding:0 10px}
+button.sec{background:transparent;color:var(--ink);border:2px solid var(--edge)}
+button.armed{background:transparent;color:var(--red);border:2px solid var(--red)}   /* first tap of a two-tap action */
+button:disabled{opacity:.4;cursor:default}button:disabled:not(.sec):not(.prog){background:var(--dim);color:var(--mute);opacity:1}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+select,input{background:var(--bg);color:var(--ink);border:2px solid var(--edge);padding:0 10px}
+p{text-wrap:pretty}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+.alert:not(:empty){border-left:3px solid var(--red);padding-left:10px;color:var(--ink)!important}
 label{display:inline-flex;gap:8px;align-items:center}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -43,13 +47,21 @@ label{display:inline-flex;gap:8px;align-items:center}
   .top .row{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
   #conn{grid-column:1/-1;grid-row:1}
 }
-@media(max-width:400px){.top .wide{display:none}}
+@media(max-width:460px){.top .wide{display:none}}
 </style>
 <div class="top">
   <div><h1>ESX 500 Programs</h1><p class="mute tag" style="margin:4px 0 0">P1–P12 for the Sportstech ESX 500, over Bluetooth.</p></div>
-  <div class="row"><span id="conn" class="mute"><span class="dot"></span>Not connected</span><button id="hrconnect" class="sec" aria-label="Connect HR strap">Connect HR<span class="wide"> strap</span></button><button id="connect">Connect bike</button></div>
+  <div class="row"><span id="conn" class="mute" role="status"><span class="dot"></span>Not connected</span><button id="hrconnect" class="sec" aria-label="Connect HR strap">Connect HR<span class="wide"> strap</span></button><button id="connect">Connect bike</button></div>
 </div>
-<p id="hrmsg" role="status" class="mute" style="margin:8px 0 0;font-size:15px"></p>
+<p id="bikemsg" role="alert" class="alert" style="margin:8px 0 0;font-size:15px"></p>
+<p id="hrmsg" role="status" class="mute alert" style="margin:8px 0 0;font-size:15px"></p>
+
+<div class="card" id="resume" hidden>
+  <h2>Unfinished ride</h2>
+  <p id="resumesum" style="margin:0 0 10px"></p>
+  <div class="row"><button id="resumego">Resume ride</button><button id="resumesave" class="sec">End ride here</button><button id="resumedrop" class="sec">Discard</button></div>
+  <p id="resumehint" class="mute" role="status" style="margin:10px 0 0"></p>
+</div>
 
 <style>
 .stage{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}
@@ -64,21 +76,25 @@ label{display:inline-flex;gap:8px;align-items:center}
 .shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
 #pname{font-size:20px}#pmeta,#seginfo{color:#98a1a9;font-size:15px}#seginfo{text-align:right}
 .ctl{margin-top:12px}.ctl #stop{margin-left:12px}          /* keep Stop apart from Next */
-.ctl button.armed{border-color:var(--red);color:var(--red)}
 .big b{color:var(--ink)}                                     /* red only while the ride runs */
 .stage.running .big b{color:var(--red)}
 .stage.paused .big b{color:var(--mute)}
-.stage.paused #seginfo{color:#f2f4f5;font-weight:700}
-#recstat{color:var(--mute)}.recdot{color:var(--red)}
+.stage.paused #seginfo,.stage.done #seginfo{color:#f2f4f5;font-weight:700}
+.stage.running #peek{visibility:hidden}
+#nextinfo{display:block;font-size:clamp(18px,2.2vw,30px);font-weight:700;color:var(--ink);line-height:1.2}
+.stage.running #nextinfo{min-height:1.2em}#nextinfo.soon{color:var(--red)}
+.stat.warn{box-shadow:inset 0 0 0 2px var(--red)}#blevnote{color:var(--ink);font-weight:700}.warn .blevname{display:none}
+#recstat{color:var(--mute)}.stat .recdot{color:var(--red);font-size:1.3em;line-height:0}
 .stat.chg{box-shadow:inset 0 0 0 2px var(--red)}            /* level just changed */
-@media(pointer:coarse){.ctl button{min-height:52px}}   /* sweaty fingers, mid-ride */
+@media(pointer:coarse){.stage .ctl button{min-height:52px}}   /* beats the landscape 44px rule */   /* sweaty fingers, mid-ride */
 
 /* Single column: phones, and tablets held upright (iPad portrait) */
 @media(max-width:720px),(orientation:portrait) and (max-width:1100px){
   .stage{grid-template-columns:1fr}
   .ctl{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px}
   .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .big{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .big{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;column-gap:12px}
+  #nextinfo{flex-basis:100%}
 }
 /* iPad portrait: room for big numbers under the graph */
 @media(min-width:721px) and (max-width:1100px) and (orientation:portrait){
@@ -98,13 +114,13 @@ label{display:inline-flex;gap:8px;align-items:center}
   .ctl .wide{display:none}
   .stats{gap:6px}
   .stat{padding:6px 8px}.stat b{font-size:24px}.stat span{font-size:12px}
-  .big b{font-size:34px}
+  .stat.lvl b{font-size:30px}
+  .big b{font-size:34px}#nextinfo{font-size:20px}
 }
 /* Phone on its side: graph and controls left, readouts right, all in one screen */
 @media(orientation:landscape) and (max-height:520px){
   main{padding-top:max(8px,env(safe-area-inset-top))}
   h1{font-size:19px}.top .tag{display:none}.top{gap:8px}
-  .top button{min-height:38px}
   #hrmsg{margin-top:4px!important;font-size:13px!important}
   .card.stage{grid-template-columns:minmax(0,3fr) minmax(0,2fr);padding:8px;gap:8px;margin:8px 0}
   .screen{padding:8px}
@@ -122,7 +138,7 @@ label{display:inline-flex;gap:8px;align-items:center}
 <div class="card stage" id="stage">
   <div>
     <div class="screen">
-      <div class="shead"><div><b id="pname">P4</b> <span id="pmeta"></span></div><span id="seginfo">Ready</span></div>
+      <div class="shead"><div><b id="pname">P4</b> <span id="pmeta"></span></div><span id="seginfo" aria-live="polite">Ready</span></div>
       <div class="fig"><svg id="prof" role="img" aria-label="Program profile in resistance levels"></svg></div>
       <div id="peek">Tap a bar to see its level and time.</div>
     </div>
@@ -133,29 +149,23 @@ label{display:inline-flex;gap:8px;align-items:center}
     </div>
   </div>
   <div class="stats">
-    <div class="stat big"><span>Time left<span id="recstat"></span></span><b id="tleft">--:--</b></div>
-    <div class="stat"><span>Target level</span><b id="tlev">–</b></div>
-    <div class="stat"><span>Bike level</span><b id="blev">–</b></div>
+    <div class="stat big"><span><span id="tlabel">Time left</span><span id="recstat"></span></span><b id="tleft">--:--</b><span id="nextinfo"></span></div>
+    <div class="stat lvl"><span>Target level</span><b id="tlev">–</b></div>
+    <div class="stat"><span><span class="blevname">Bike level</span><span id="blevnote"></span></span><b id="blev">–</b></div>
     <div class="stat"><span>Cadence rpm</span><b id="cad">–</b></div>
     <div class="stat"><span>Power W</span><b id="pow">–</b></div>
     <div class="stat"><span>Speed km/h</span><b id="spd">–</b></div>
-    <div class="stat"><span>Heart rate bpm</span><b id="hr">–</b></div>
+    <div class="stat"><span>Heart rate<span id="hrsrc"></span></span><b id="hr">–</b></div>
   </div>
-</div>
-
-<div class="card" id="resume" hidden>
-  <h2>Unfinished ride</h2>
-  <p id="resumesum" style="margin:0 0 10px"></p>
-  <div class="row"><button id="resumego">Resume ride</button><button id="resumesave" class="sec">Save what was recorded</button><button id="resumedrop" class="sec">Discard</button></div>
-  <p id="resumehint" class="mute" role="status" style="margin:10px 0 0"></p>
 </div>
 
 <div class="card" id="ride" hidden>
   <h2>Last ride</h2>
   <p style="margin:0"><b id="ridename"></b></p>
   <p id="ridesum" class="mute" style="margin:2px 0 12px"></p>
-  <div class="row"><button id="savefit">Save / share FIT</button></div>
-  <p id="ridemsg" role="status" style="margin:10px 0 0;min-height:24px"></p>
+  <p id="ridesaved" style="margin:0 0 12px"></p>
+  <div class="row"><button id="savefit">Save / share FIT</button><button id="again" class="sec">Ride again</button></div>
+  <p id="ridemsg" role="alert" class="alert" style="margin:10px 0 0"></p>
 </div>
 
 <style>
@@ -169,21 +179,23 @@ label{display:inline-flex;gap:8px;align-items:center}
   <h2>Choose a program</h2>
   <div class="grid" id="grid"></div>
   <p class="mute" style="font-size:14px;margin:10px 0 0">Shapes are copied by eye from the console's printed icons, so exact steps may differ slightly from the originals.</p>
-</div>
-
-<div class="card">
-  <h2>Settings</h2>
+  <h2 style="margin-top:18px">Length and levels</h2>
   <div class="row">
     <label>Workout length <select id="dur"><option value="10">10 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select></label>
     <label>Easiest level <input id="lo" type="number" inputmode="numeric" min="0" max="23" style="width:80px"></label>
     <label>Hardest level <input id="hi" type="number" inputmode="numeric" min="0" max="23" style="width:80px"></label>
   </div>
-  <h2 style="margin-top:18px">Test a level</h2>
-  <p class="mute" style="margin-top:0">Pedal, set a level and check that the console and the "Bike level" readout follow it.</p>
-  <div class="row"><input id="tl" type="number" inputmode="numeric" min="0" max="23" value="3" style="width:80px"><button id="tset" class="sec" disabled>Set level</button></div>
+  <p class="mute" style="margin:10px 0 0">The program's lowest bars ride at Easiest, its tallest at Hardest (bike levels 0–23).</p>
+  <p id="setmsg" role="status" class="alert" style="margin:6px 0 0"></p>
 </div>
 
-<details class="card"><summary><b>Bluetooth log</b></summary><pre id="log" style="font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:260px;overflow:auto;margin:10px 0 0"></pre></details>
+<details class="card"><summary><b>Bike check</b></summary>
+  <h2 style="margin-top:12px">Test a level</h2>
+  <p class="mute" style="margin-top:0">Pedal, set a level and check that the console and the "Bike level" readout follow it. Not available during a ride.</p>
+  <div class="row"><input id="tl" type="number" inputmode="numeric" min="0" max="23" value="3" style="width:80px" aria-label="Level to test"><button id="tset" class="sec" disabled>Set level</button></div>
+  <h2 style="margin-top:18px">Bluetooth log</h2>
+  <pre id="log" style="font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:260px;overflow:auto;margin:0"></pre>
+</details>
 </main>
 <script src="app.js"></script>
 </body>

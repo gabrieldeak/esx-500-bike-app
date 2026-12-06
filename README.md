@@ -84,5 +84,5 @@ Keep the app on screen during a workout. iPadOS pauses apps in the background, w
    Tap a bar to see its level and time.
 4. When the program ends (or you tap **Stop** after at least a minute), the **Last ride** card offers
    **Save / share FIT**. Import that file into Garmin Connect or Strava: see `docs/activity-sync.md`.
-   **Stop** needs two taps. If the bike drops out, the ride pauses and reconnects by itself; if the app is closed
+   **Stop** and **Next** need two taps (Space / N / Esc work from a keyboard or remote). If the bike drops out, the ride pauses and reconnects by itself; if the app is closed
    mid-ride, it offers to resume next time.
