@@ -1,0 +1,384 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T23:08:00+00:00",
+  "title": "Design System: ESX 500 Programs",
+  "extensions": {
+    "colorMeta": {
+      "console-red": {
+        "role": "primary",
+        "displayName": "Console Red",
+        "canonical": "oklch(58.5% 0.221 29)",
+        "tonalRamp": [
+          "oklch(15% 0.088 29)",
+          "oklch(26% 0.122 29)",
+          "oklch(38% 0.156 29)",
+          "oklch(49% 0.190 29)",
+          "oklch(61% 0.219 29)",
+          "oklch(72% 0.185 29)",
+          "oklch(84% 0.152 29)",
+          "oklch(95% 0.118 29)"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Canvas",
+        "canonical": "light-dark(oklch(94.2% 0.005 248), oklch(19.0% 0.007 258))",
+        "tonalRamp": [
+          "oklch(15% 0.007 258)",
+          "oklch(26% 0.007 258)",
+          "oklch(38% 0.007 258)",
+          "oklch(49% 0.007 258)",
+          "oklch(61% 0.007 258)",
+          "oklch(72% 0.007 258)",
+          "oklch(84% 0.007 258)",
+          "oklch(95% 0.007 258)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "light-dark(oklch(100.0% 0.000 90), oklch(24.5% 0.010 248))",
+        "tonalRamp": [
+          "oklch(15% 0.010 248)",
+          "oklch(26% 0.010 248)",
+          "oklch(38% 0.010 248)",
+          "oklch(49% 0.010 248)",
+          "oklch(61% 0.010 248)",
+          "oklch(72% 0.010 248)",
+          "oklch(84% 0.010 248)",
+          "oklch(95% 0.010 248)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "light-dark(oklch(17.8% 0.000 90), oklch(95.6% 0.004 236))",
+        "tonalRamp": [
+          "oklch(15% 0.004 236)",
+          "oklch(26% 0.004 236)",
+          "oklch(38% 0.004 236)",
+          "oklch(49% 0.004 236)",
+          "oklch(61% 0.004 236)",
+          "oklch(72% 0.004 236)",
+          "oklch(84% 0.004 236)",
+          "oklch(95% 0.004 236)"
+        ]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "light-dark(oklch(48.9% 0.014 248), oklch(70.4% 0.016 245))",
+        "tonalRamp": [
+          "oklch(15% 0.016 245)",
+          "oklch(26% 0.016 245)",
+          "oklch(38% 0.016 245)",
+          "oklch(49% 0.016 245)",
+          "oklch(61% 0.016 245)",
+          "oklch(72% 0.016 245)",
+          "oklch(84% 0.016 245)",
+          "oklch(95% 0.016 245)"
+        ]
+      },
+      "key-edge": {
+        "role": "neutral",
+        "displayName": "Key Edge",
+        "canonical": "light-dark(oklch(86.8% 0.009 248), oklch(33.0% 0.013 248))",
+        "tonalRamp": [
+          "oklch(15% 0.013 248)",
+          "oklch(26% 0.013 248)",
+          "oklch(38% 0.013 248)",
+          "oklch(49% 0.013 248)",
+          "oklch(61% 0.013 248)",
+          "oklch(72% 0.013 248)",
+          "oklch(84% 0.013 248)",
+          "oklch(95% 0.013 248)"
+        ]
+      },
+      "connected-green": {
+        "role": "neutral",
+        "displayName": "Connected Green",
+        "canonical": "light-dark(oklch(50.9% 0.131 152), oklch(77.9% 0.158 155))",
+        "tonalRamp": [
+          "oklch(15% 0.063 155)",
+          "oklch(26% 0.087 155)",
+          "oklch(38% 0.111 155)",
+          "oklch(49% 0.135 155)",
+          "oklch(61% 0.156 155)",
+          "oklch(72% 0.132 155)",
+          "oklch(84% 0.108 155)",
+          "oklch(95% 0.084 155)"
+        ]
+      },
+      "console-black": {
+        "role": "neutral",
+        "displayName": "Console Black",
+        "canonical": "oklch(15.4% 0.003 248)",
+        "tonalRamp": [
+          "oklch(15% 0.003 248)",
+          "oklch(26% 0.003 248)",
+          "oklch(38% 0.003 248)",
+          "oklch(49% 0.003 248)",
+          "oklch(61% 0.003 248)",
+          "oklch(72% 0.003 248)",
+          "oklch(84% 0.003 248)",
+          "oklch(95% 0.003 248)"
+        ]
+      },
+      "led-white": {
+        "role": "neutral",
+        "displayName": "LED White",
+        "canonical": "oklch(96.6% 0.003 229)",
+        "tonalRamp": [
+          "oklch(15% 0.003 229)",
+          "oklch(26% 0.003 229)",
+          "oklch(38% 0.003 229)",
+          "oklch(49% 0.003 229)",
+          "oklch(61% 0.003 229)",
+          "oklch(72% 0.003 229)",
+          "oklch(84% 0.003 229)",
+          "oklch(95% 0.003 229)"
+        ]
+      },
+      "spent-segment": {
+        "role": "neutral",
+        "displayName": "Spent Segment",
+        "canonical": "oklch(50.0% 0.014 248)",
+        "tonalRamp": [
+          "oklch(15% 0.014 248)",
+          "oklch(26% 0.014 248)",
+          "oklch(38% 0.014 248)",
+          "oklch(49% 0.014 248)",
+          "oklch(61% 0.014 248)",
+          "oklch(72% 0.014 248)",
+          "oklch(84% 0.014 248)",
+          "oklch(95% 0.014 248)"
+        ]
+      },
+      "screen-grid": {
+        "role": "neutral",
+        "displayName": "Screen Grid",
+        "canonical": "oklch(30.2% 0.011 248)",
+        "tonalRamp": [
+          "oklch(15% 0.011 248)",
+          "oklch(26% 0.011 248)",
+          "oklch(38% 0.011 248)",
+          "oklch(49% 0.011 248)",
+          "oklch(61% 0.011 248)",
+          "oklch(72% 0.011 248)",
+          "oklch(84% 0.011 248)",
+          "oklch(95% 0.011 248)"
+        ]
+      },
+      "screen-axis": {
+        "role": "neutral",
+        "displayName": "Screen Axis",
+        "canonical": "oklch(55.8% 0.015 244)",
+        "tonalRamp": [
+          "oklch(15% 0.015 244)",
+          "oklch(26% 0.015 244)",
+          "oklch(38% 0.015 244)",
+          "oklch(49% 0.015 244)",
+          "oklch(61% 0.015 244)",
+          "oklch(72% 0.015 244)",
+          "oklch(84% 0.015 244)",
+          "oklch(95% 0.015 244)"
+        ]
+      },
+      "screen-label": {
+        "role": "neutral",
+        "displayName": "Screen Label",
+        "canonical": "oklch(70.4% 0.016 245)",
+        "tonalRamp": [
+          "oklch(15% 0.016 245)",
+          "oklch(26% 0.016 245)",
+          "oklch(38% 0.016 245)",
+          "oklch(49% 0.016 245)",
+          "oklch(61% 0.016 245)",
+          "oklch(72% 0.016 245)",
+          "oklch(84% 0.016 245)",
+          "oklch(95% 0.016 245)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Time left only, in Console Red."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "App title."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card headings."
+      },
+      "readout": {
+        "displayName": "Readout",
+        "purpose": "Live ride values."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Help text, status lines, ride summary."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Text on buttons, selects and inputs."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Readout labels with their unit."
+      },
+      "screen-label": {
+        "displayName": "Screen Label",
+        "purpose": "Axis and level numbers inside the console screen."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "none",
+        "value": "none",
+        "purpose": "No authored motion; the only movement is the progress cursor redrawn each second. prefers-reduced-motion disables any transition."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow-phone",
+        "value": "max-width: 400px"
+      },
+      {
+        "name": "phone",
+        "value": "max-width: 720px"
+      },
+      {
+        "name": "tablet-portrait",
+        "value": "(min-width: 721px) and (max-width: 1100px) and (orientation: portrait)"
+      },
+      {
+        "name": "phone-landscape",
+        "value": "(orientation: landscape) and (max-height: 520px)"
+      },
+      {
+        "name": "touch",
+        "value": "pointer: coarse"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action in an area: Connect bike, Start, Upload to Strava.",
+      "html": "<button class=\"ds-btn-primary\">Connect bike</button>",
+      "css": ".ds-btn-primary{font:600 16px system-ui,-apple-system,sans-serif;min-height:44px;border-radius:8px;padding:0 18px;cursor:pointer;border:0;background:var(--red, #e1251b);color:#fff} .ds-btn-primary:focus-visible{outline:3px solid var(--red, #e1251b);outline-offset:2px} .ds-btn-primary:disabled{opacity:.4;cursor:default}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Pause, Next segment, Stop, Connect HR strap, Save / share FIT, and Disconnect once connected.",
+      "html": "<button class=\"ds-btn-sec\">Pause</button>",
+      "css": ".ds-btn-sec{font:600 16px system-ui,-apple-system,sans-serif;min-height:44px;border-radius:8px;padding:0 18px;cursor:pointer;background:transparent;color:var(--ink, #eef1f3);border:2px solid var(--dim, #30363c)} .ds-btn-sec:focus-visible{outline:3px solid var(--red, #e1251b);outline-offset:2px} .ds-btn-sec:disabled{opacity:.4;cursor:default}"
+    },
+    {
+      "name": "Ride Controls",
+      "kind": "custom",
+      "refersTo": "button-ride-control",
+      "description": "Start, Pause, Next and Stop as four equal 52px keys on touch screens.",
+      "html": "<div class=\"ds-ctl\"><button class=\"ds-ctl-go\">Start</button><button>Pause</button><button>Next</button><button>Stop</button></div>",
+      "css": ".ds-ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:412px} .ds-ctl button{font:600 16px system-ui,-apple-system,sans-serif;min-height:52px;border-radius:8px;padding:0 4px;cursor:pointer;background:transparent;color:var(--ink, #eef1f3);border:2px solid var(--dim, #30363c)} .ds-ctl .ds-ctl-go{background:var(--red, #e1251b);color:#fff;border-color:transparent} .ds-ctl button:focus-visible{outline:3px solid var(--red, #e1251b);outline-offset:2px}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Number inputs and selects in Settings and the Strava section.",
+      "html": "<label class=\"ds-label\">Hardest level <input class=\"ds-input\" type=\"number\" value=\"10\"></label>",
+      "css": ".ds-label{display:inline-flex;gap:8px;align-items:center;font:16px system-ui,-apple-system,sans-serif;color:var(--ink, #eef1f3)} .ds-input{font:600 16px system-ui,-apple-system,sans-serif;min-height:44px;width:80px;border-radius:8px;padding:0 10px;background:var(--bg, #121417);color:var(--ink, #eef1f3);border:2px solid var(--dim, #30363c)} .ds-input:focus-visible{outline:3px solid var(--red, #e1251b);outline-offset:2px}"
+    },
+    {
+      "name": "Readout Tiles",
+      "kind": "card",
+      "refersTo": "readout-tile",
+      "description": "Live ride values: time left in Console Red across the top, then label-over-value tiles.",
+      "html": "<div class=\"ds-stats\"><div class=\"ds-stat ds-big\"><span>Time left</span><b>18:42</b></div><div class=\"ds-stat\"><span>Target level</span><b>7</b></div><div class=\"ds-stat\"><span>Cadence rpm</span><b>82</b></div><div class=\"ds-stat\"><span>Power W</span><b>145</b></div></div>",
+      "css": ".ds-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px;background:var(--panel, #1d2125);border-radius:12px;font-family:system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums} .ds-stat{background:var(--bg, #121417);border-radius:8px;padding:6px 8px} .ds-stat span{font-size:12px;color:var(--mute, #98a1a9)} .ds-stat b{display:block;font-size:24px;line-height:1.15;color:var(--ink, #eef1f3)} .ds-big{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center} .ds-big b{font-size:34px;color:var(--red, #e1251b)}"
+    },
+    {
+      "name": "Program Key",
+      "kind": "chip",
+      "refersTo": "program-key",
+      "description": "One of the P1–P12 keys with its mini step graph; the selected key gets a red outline.",
+      "html": "<div class=\"ds-progs\"><button class=\"ds-prog\" aria-pressed=\"false\"><b>P3</b><svg viewBox=\"0 0 64 34\" preserveAspectRatio=\"none\"><rect x=\"0.5\" y=\"6\" width=\"3\" height=\"28\" fill=\"currentColor\"/><rect x=\"4.5\" y=\"18\" width=\"3\" height=\"16\" fill=\"currentColor\"/><rect x=\"8.5\" y=\"22\" width=\"3\" height=\"12\" fill=\"currentColor\"/><rect x=\"12.5\" y=\"26\" width=\"3\" height=\"8\" fill=\"currentColor\"/></svg></button><button class=\"ds-prog\" aria-pressed=\"true\"><b>P4</b><svg viewBox=\"0 0 64 34\" preserveAspectRatio=\"none\"><rect x=\"0.5\" y=\"30\" width=\"3\" height=\"4\" fill=\"currentColor\"/><rect x=\"4.5\" y=\"26\" width=\"3\" height=\"8\" fill=\"currentColor\"/><rect x=\"8.5\" y=\"22\" width=\"3\" height=\"12\" fill=\"currentColor\"/><rect x=\"12.5\" y=\"18\" width=\"3\" height=\"16\" fill=\"currentColor\"/></svg></button></div>",
+      "css": ".ds-progs{display:grid;grid-template-columns:repeat(2,130px);gap:8px} .ds-prog{display:flex;flex-direction:column;gap:4px;min-height:74px;padding:8px 10px;border-radius:8px;font:600 16px system-ui,-apple-system,sans-serif;text-align:left;cursor:pointer;background:var(--bg, #121417);color:var(--ink, #eef1f3);border:2px solid transparent} .ds-prog svg{width:100%;height:34px} .ds-prog[aria-pressed=true]{border-color:var(--red, #e1251b)} .ds-prog:focus-visible{outline:3px solid var(--red, #e1251b);outline-offset:2px}"
+    },
+    {
+      "name": "Console Screen",
+      "kind": "custom",
+      "refersTo": "console-screen",
+      "description": "The signature program graph: lit level segments on black, spent segments grey, the current one red with a cursor.",
+      "html": "<div class=\"ds-screen\"><div class=\"ds-screen-top\"><b>P4</b><span>Segment 3 / 16</span></div><div class=\"ds-bars\"><i style=\"--l:1\" class=\"done\"></i><i style=\"--l:2\" class=\"done\"></i><i style=\"--l:4\" class=\"now\"></i><i style=\"--l:5\"></i><i style=\"--l:6\"></i><i style=\"--l:7\"></i><i style=\"--l:9\"></i><i style=\"--l:10\"></i></div></div>",
+      "css": ".ds-screen{background:#0b0c0d;color:#f2f4f5;border-radius:10px;padding:14px;max-width:420px;font-family:system-ui,-apple-system,sans-serif} .ds-screen-top{display:flex;justify-content:space-between;margin-bottom:10px} .ds-screen-top b{font-size:20px} .ds-screen-top span{color:#98a1a9} .ds-bars{display:flex;align-items:flex-end;gap:6px;height:120px;border-bottom:1px solid #2a2f34} .ds-bars i{flex:1;height:calc(var(--l) * 10%);background:repeating-linear-gradient(to top,#f2f4f5 0 9px,transparent 9px 12px);border-radius:1.5px} .ds-bars i.done{background:repeating-linear-gradient(to top,#5d646b 0 9px,transparent 9px 12px)} .ds-bars i.now{background:repeating-linear-gradient(to top,#e1251b 0 9px,transparent 9px 12px)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Console, Brought Back",
+    "overview": "The app is the ESX 500's own program panel, rebuilt on a phone or iPad. Its centre is a black console screen where each program is a stack of lit white segments, one per resistance level. Red marks the current segment and the moving cursor. Everything around the screen is quiet framing: grey panels, outlined keys, small labels. Nothing should appear that a gym console wouldn't show.\n\nThe device sits in the bike's tablet holder, an arm's length away, and is mostly glanced at mid-ride. So the system is dense but never small. Numbers are big, bold and fixed-width so they don't jitter as they change. Controls are large, flat keys, easy to hit with sweaty fingers. The look follows the device's light or dark mode, but the console screen stays black in both, as the real console's screen does.",
+    "keyCharacteristics": [
+      "A black console screen with lit white level segments sits at the centre of every layout.",
+      "Red is rare and means \"now\" or \"go\".",
+      "Flat surfaces and no shadows. Depth comes from layering canvas, panel and screen.",
+      "Large bold readouts with fixed-width numbers, sized to the screen they run on.",
+      "System fonts only, for an instant, offline, native-feeling app."
+    ],
+    "rules": [
+      {
+        "name": "The Now-and-Go Rule",
+        "body": "Console Red only marks what is happening now (current segment, cursor, time left) or the one main action. Never use it for decoration, section headings or secondary buttons.",
+        "section": "colors"
+      },
+      {
+        "name": "The Always-Black Screen Rule",
+        "body": "The console screen is Console Black in light mode too. It is the bike's screen, not a themed card.",
+        "section": "colors"
+      },
+      {
+        "name": "The Demote-the-Dangerous Rule",
+        "body": "When an action could end a ride or a connection (Disconnect, Stop), it uses the secondary key style, never Console Red.",
+        "section": "colors"
+      },
+      {
+        "name": "The Arm's-Length Rule",
+        "body": "A value read mid-ride is a Readout or Display, never body size. If it can't be read from the saddle, it is too small.",
+        "section": "typography"
+      },
+      {
+        "name": "The Unit-in-the-Label Rule",
+        "body": "Units belong in the label (\"Speed km/h\"), not after the number, so the number stays as large as possible.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Keys Rule",
+        "body": "Surfaces never lift. A pressed, selected or focused state changes the outline or colour, never adds a shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep Console Red for the current segment, the cursor, time left, focus and the one main action per area.",
+      "Do keep the console screen Console Black in both light and dark mode.",
+      "Do use fixed-width figures for every number on screen.",
+      "Do keep the graph, the four ride controls and all readouts on one screen during a ride, at every size listed under Layout.",
+      "Do make ride controls at least 52px tall on touch screens, and every other control at least 44px.",
+      "Do use the secondary key style for Disconnect and Stop."
+    ],
+    "donts": [
+      "Don't add shadows, raised cards or glows. The system is flat.",
+      "Don't use Console Red for decoration, headings or secondary actions.",
+      "Don't add web fonts. The app must run offline with system fonts.",
+      "Don't show readout values at body size, or put units after the number.",
+      "Don't use Sportstech or e-Health logos or branding. The look echoes the console, never the company's identity."
+    ]
+  }
+}

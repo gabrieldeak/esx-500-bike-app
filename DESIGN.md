@@ -1,0 +1,259 @@
+---
+name: ESX 500 Programs
+description: The ESX 500 console's P1–P12 program panel, rebuilt for a phone or iPad on the bike's tablet holder.
+colors:
+  console-red: "#e1251b"
+  canvas: "light-dark(#e9ecef, #121417)"
+  panel: "light-dark(#fff, #1d2125)"
+  ink: "light-dark(#111, #eef1f3)"
+  muted-ink: "light-dark(#5a6168, #98a1a9)"
+  key-edge: "light-dark(#cfd4d9, #30363c)"
+  connected-green: "light-dark(#0a7a3d, #4fd48a)"
+  console-black: "#0b0c0d"
+  led-white: "#f2f4f5"
+  spent-segment: "#5d646b"
+  screen-grid: "#2a2f34"
+  screen-axis: "#6d757c"
+  screen-label: "#98a1a9"
+typography:
+  display:
+    fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif"
+    fontSize: "clamp(30px, 4.6vw, 60px)"
+    fontWeight: 700
+    lineHeight: 1.15
+    fontFeature: "tnum"
+  headline:
+    fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif"
+    fontSize: "28px"
+    fontWeight: 700
+    lineHeight: 1.1
+  title:
+    fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif"
+    fontSize: "18px"
+    fontWeight: 700
+    lineHeight: 1.5
+  readout:
+    fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif"
+    fontSize: "clamp(22px, 2.8vw, 38px)"
+    fontWeight: 700
+    lineHeight: 1.15
+    fontFeature: "tnum"
+  body:
+    fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.5
+    fontFeature: "tnum"
+  control:
+    fontFamily: "system-ui, -apple-system, sans-serif"
+    fontSize: "16px"
+    fontWeight: 600
+  label:
+    fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif"
+    fontSize: "13px"
+    fontWeight: 400
+  screen-label:
+    fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif"
+    fontSize: "11px"
+    fontWeight: 400
+rounded:
+  segment: "1.5px"
+  key: "8px"
+  screen: "10px"
+  card: "12px"
+spacing:
+  tight: "6px"
+  sm: "8px"
+  md: "10px"
+  lg: "14px"
+  card: "16px"
+components:
+  button-primary:
+    backgroundColor: "{colors.console-red}"
+    textColor: "#fff"
+    typography: "{typography.control}"
+    rounded: "{rounded.key}"
+    padding: "0 18px"
+    height: "44px"
+  button-secondary:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.control}"
+    rounded: "{rounded.key}"
+    padding: "0 18px"
+    height: "44px"
+  button-ride-control:
+    typography: "{typography.control}"
+    rounded: "{rounded.key}"
+    height: "52px"
+  input:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.control}"
+    rounded: "{rounded.key}"
+    padding: "0 10px"
+    height: "44px"
+  card:
+    backgroundColor: "{colors.panel}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.card}"
+  console-screen:
+    backgroundColor: "{colors.console-black}"
+    textColor: "{colors.led-white}"
+    rounded: "{rounded.screen}"
+    padding: "14px"
+  readout-tile:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.readout}"
+    rounded: "{rounded.key}"
+    padding: "8px 10px"
+  program-key:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.key}"
+    padding: "8px 10px"
+---
+
+# Design System: ESX 500 Programs
+
+## Overview
+
+**Creative North Star: "The Console, Brought Back"**
+
+The app is the ESX 500's own program panel, rebuilt on a phone or iPad. Its centre is a black console screen where each program is a stack of lit white segments, one per resistance level. Red marks the current segment and the moving cursor. Everything around the screen is quiet framing: grey panels, outlined keys, small labels. Nothing should appear that a gym console wouldn't show.
+
+The device sits in the bike's tablet holder, an arm's length away, and is mostly glanced at mid-ride. So the system is dense but never small. Numbers are big, bold and fixed-width so they don't jitter as they change. Controls are large, flat keys, easy to hit with sweaty fingers. The look follows the device's light or dark mode, but the console screen stays black in both, as the real console's screen does.
+
+**Key Characteristics:**
+- A black console screen with lit white level segments sits at the centre of every layout.
+- Red is rare and means "now" or "go".
+- Flat surfaces and no shadows. Depth comes from layering canvas, panel and screen.
+- Large bold readouts with fixed-width numbers, sized to the screen they run on.
+- System fonts only, for an instant, offline, native-feeling app.
+
+## Colors
+
+The palette is mostly greys. Two lit colours, LED white and Console Red, do all the signalling.
+
+### Primary
+- **Console Red** (`console-red`): the "now and go" colour. It marks the current program segment and its level number, the progress cursor, the time-left readout, the main action (Connect bike, Start, Upload to Strava), the selected program's outline and keyboard focus rings.
+
+### Neutral
+- **Canvas** (`canvas`): the page background. Readout tiles, program keys and form fields use it too, so they read as inset into their panel.
+- **Panel** (`panel`): the card surface that groups each area: ride panel, program grid, settings, Strava section, log.
+- **Ink** (`ink`): main text and readout values.
+- **Muted Ink** (`muted-ink`): labels, help text, connection status and the summary lines on cards.
+- **Key Edge** (`key-edge`): the 2px outline of secondary buttons and inputs, and the idle connection dot.
+- **Connected Green** (`connected-green`): only for the connection dot when the bike is connected.
+
+### Console screen (always dark, in both modes)
+- **Console Black** (`console-black`): the program screen's background.
+- **LED White** (`led-white`): unlit-but-upcoming level segments and the screen's text.
+- **Spent Segment** (`spent-segment`): segments already ridden, dimmed like a used-up LED row.
+- **Screen Grid** (`screen-grid`): horizontal level lines every 4 levels.
+- **Screen Axis** (`screen-axis`) and **Screen Label** (`screen-label`): the axis numbers, level numbers above bars, segment info and the tap hint.
+
+### Named Rules
+**The Now-and-Go Rule.** Console Red only marks what is happening now (current segment, cursor, time left) or the one main action. Never use it for decoration, section headings or secondary buttons.
+
+**The Always-Black Screen Rule.** The console screen is Console Black in light mode too. It is the bike's screen, not a themed card.
+
+**The Demote-the-Dangerous Rule.** When an action could end a ride or a connection (Disconnect, Stop), it uses the secondary key style, never Console Red.
+
+## Typography
+
+**Display Font:** system-ui (with -apple-system, Segoe UI, sans-serif)
+**Body Font:** the same system stack
+
+**Character:** the device's own sans: instant, offline and familiar on Android and iPad. Every number uses fixed-width figures, so readouts don't jump as they change.
+
+### Hierarchy
+- **Display** (700, clamp(30px, 4.6vw, 60px), 1.15): time left only, in Console Red. iPad portrait raises it to clamp(48px, 8vw, 80px); phones fix it at 34px.
+- **Headline** (700, 28px, 1.1): the app title. 21px on phones, 19px on a phone held sideways.
+- **Title** (700, 18px): card headings such as "Choose a program" and "Settings".
+- **Readout** (700, clamp(22px, 2.8vw, 38px), 1.15): live values (levels, cadence, power, speed, heart rate). 24px on phones, clamp(34px, 5.4vw, 56px) on iPad portrait.
+- **Body** (400, 16px, 1.5): help text, status lines, ride summary.
+- **Control** (600, 16px): text on buttons, selects and inputs.
+- **Label** (400, 13px): readout labels with their unit ("Cadence rpm", "Power W"). 12px on phones.
+- **Screen Label** (400, 11px): axis and level numbers inside the console screen.
+
+### Named Rules
+**The Arm's-Length Rule.** A value read mid-ride is a Readout or Display, never body size. If it can't be read from the saddle, it is too small.
+
+**The Unit-in-the-Label Rule.** Units belong in the label ("Speed km/h"), not after the number, so the number stays as large as possible.
+
+## Layout
+
+The page is one centred column, at most 1000px wide, with 16px padding that also respects the device's safe areas. Its order never changes: the header (title, connection status, Connect HR strap, Connect bike), the ride panel, the Last ride card when there is one, the program grid, settings, the Strava section, then the Bluetooth log.
+
+The ride panel is the one part that changes shape per device, so the graph, the four ride controls and every readout fit on one screen without scrolling:
+
+- **Desktop and iPad landscape:** the graph takes two thirds of the width, with the controls under it. The readouts sit to the right in two columns, with time left spanning the top.
+- **iPad portrait (721–1100px wide, upright):** one column. The graph is followed by four equal-width controls, then time left on its own row, then a 3×2 grid of large readouts.
+- **Phone portrait (720px wide or less):** one column. Same order as iPad portrait, with a shorter graph (clamp(150px, 24vh, 220px)), tighter spacing and smaller readouts.
+- **Phone held sideways (landscape, height 520px or less):** the graph and controls take the left three fifths and the readouts the right two fifths. The graph's height fills the remaining screen, and the tap hint is hidden.
+- **Narrow phones (400px or less):** button labels drop their last word ("Connect HR", "Next") so nothing wraps.
+
+Spacing is tight inside groups (6–10px) and wider between them (14px between cards, 16px inside cards). The program grid fills the width with keys at least 130px wide.
+
+## Elevation & Depth
+
+The system is flat: no shadows anywhere. Depth comes from three layers of tone: the canvas behind, panels on top, and things inset into panels (readout tiles, program keys and fields), which drop back to the canvas colour. The console screen is the deepest layer, always black. State shows through outline and colour, never through raised surfaces.
+
+### Named Rules
+**The Flat Keys Rule.** Surfaces never lift. A pressed, selected or focused state changes the outline or colour, never adds a shadow.
+
+## Shapes
+
+Corners are gently rounded and get rounder as the element gets bigger: level segments at 1.5px, keys, fields and tiles at 8px, the console screen at 10px, and cards at 12px. Outlines are always a full 2px border, in Key Edge or Console Red. The only circle is the 10px connection dot.
+
+## Components
+
+### Buttons
+Flat, solid keys, like the console's own buttons.
+- **Shape:** 8px corners, at least 44px tall. Ride controls are 52px tall on touch screens.
+- **Primary:** Console Red with white text, 18px side padding. Used for the main action in each area only.
+- **Secondary:** transparent, with Ink text and a 2px Key Edge outline. Used for Pause, Next segment, Stop, Connect HR strap, Save / share FIT, and Disconnect once connected.
+- **Focus:** a 3px Console Red outline, 2px outside the key.
+- **Disabled:** 40% opacity and the normal cursor.
+- **Ride controls:** Start, Pause, Next segment and Stop share one row as four equal keys on phones and iPad portrait.
+
+### Readout tiles
+- **Style:** a Canvas tile with 8px corners inset into the ride panel. The small label sits above a bold, fixed-width value.
+- **Time left:** spans the full row. Its value is Display size in Console Red. On single-column layouts the label sits left and the value right.
+
+### Program keys
+- **Style:** Canvas keys with 8px corners and at least 74px tall. The program name sits above a mini step graph drawn in the text colour.
+- **Selected:** a 2px Console Red outline, with no fill change.
+
+### Cards / Containers
+- **Corner Style:** 12px.
+- **Background:** Panel.
+- **Shadow Strategy:** none; see Elevation & Depth.
+- **Internal Padding:** 16px, reduced to 8–10px on phones for the ride panel.
+- **Collapsible cards** (Strava, Bluetooth log): the same card, with a bold title as the summary line.
+
+### Inputs / Fields
+- **Style:** a Canvas fill, Ink text, a 2px Key Edge outline, 8px corners and 44px tall.
+- **Focus:** the shared 3px Console Red focus ring.
+
+### Console Screen with Program Graph (signature component)
+The heart of the app. On the Console Black screen, the program name sits top left and the segment status top right. Below is a stepped bar graph: 16 columns, each a stack of rounded segments, one per real resistance level. Horizontal grid lines mark every 4 levels, and the level number sits above each bar. Ridden columns turn Spent Segment grey, the current column and its number turn Console Red, and a 2px red cursor moves across the current column as time passes. Tapping a column shows its level and time range.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** keep Console Red for the current segment, the cursor, time left, focus and the one main action per area.
+- **Do** keep the console screen Console Black in both light and dark mode.
+- **Do** use fixed-width figures for every number on screen.
+- **Do** keep the graph, the four ride controls and all readouts on one screen during a ride, at every size listed under Layout.
+- **Do** make ride controls at least 52px tall on touch screens, and every other control at least 44px.
+- **Do** use the secondary key style for Disconnect and Stop.
+
+### Don't:
+- **Don't** add shadows, raised cards or glows. The system is flat.
+- **Don't** use Console Red for decoration, headings or secondary actions.
+- **Don't** add web fonts. The app must run offline with system fonts.
+- **Don't** show readout values at body size, or put units after the number.
+- **Don't** use Sportstech or e-Health logos or branding. The look echoes the console, never the company's identity.
