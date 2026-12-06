@@ -36,22 +36,78 @@ label{display:inline-flex;gap:8px;align-items:center}
 .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--dim);margin-right:6px}.dot.on{background:var(--ok)}
 #conn{font-size:15px}
+@media(max-width:720px){
+  .top{gap:8px}
+  h1{font-size:21px}
+  .top .tag{display:none}
+  .top .row{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #conn{grid-column:1/-1;grid-row:1}
+}
+@media(max-width:400px){.top .wide{display:none}}
 </style>
 <div class="top">
-  <div><h1>ESX 500 Programs</h1><p class="mute" style="margin:4px 0 0">P1–P12 for the Sportstech ESX 500, over Bluetooth.</p></div>
-  <div class="row"><span id="conn" class="mute"><span class="dot"></span>Not connected</span><button id="connect">Connect bike</button></div>
+  <div><h1>ESX 500 Programs</h1><p class="mute tag" style="margin:4px 0 0">P1–P12 for the Sportstech ESX 500, over Bluetooth.</p></div>
+  <div class="row"><span id="conn" class="mute"><span class="dot"></span>Not connected</span><button id="hrconnect" class="sec" aria-label="Connect HR strap">Connect HR<span class="wide"> strap</span></button><button id="connect">Connect bike</button></div>
 </div>
+<p id="hrmsg" role="status" class="mute" style="margin:8px 0 0;font-size:15px"></p>
 
 <style>
 .stage{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}
-@media(max-width:720px){.stage{grid-template-columns:1fr}}
 .screen{background:#0b0c0d;border-radius:10px;padding:14px;color:#f2f4f5}
 .screen .fig{position:relative;height:clamp(200px,32vh,300px)}.fig svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
-.stat{background:var(--bg);border-radius:8px;padding:8px 10px}.stat b{display:block;font-size:clamp(22px,4vw,30px);line-height:1.15}
+/* readouts are read from the saddle, an arm's length or more away: values scale with the screen */
+.stat{background:var(--bg);border-radius:8px;padding:8px 10px}.stat b{display:block;font-size:clamp(22px,2.8vw,38px);line-height:1.15}
 .stat span{font-size:13px;color:var(--mute)}
-.big{grid-column:1/-1}.big b{font-size:clamp(30px,6vw,44px);color:var(--red)}
+.big{grid-column:1/-1}.big b{font-size:clamp(30px,4.6vw,60px);color:var(--red)}
 #peek{min-height:22px;font-size:14px;color:#98a1a9;margin-top:6px}
+.ctl{margin-top:12px}
+@media(pointer:coarse){.ctl button{min-height:52px}}   /* sweaty fingers, mid-ride */
+
+/* Single column: phones, and tablets held upright (iPad portrait) */
+@media(max-width:720px),(orientation:portrait) and (max-width:1100px){
+  .stage{grid-template-columns:1fr}
+  .ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .big{display:flex;justify-content:space-between;align-items:center;gap:12px}
+}
+/* iPad portrait: room for big numbers under the graph */
+@media(min-width:721px) and (max-width:1100px) and (orientation:portrait){
+  .stat{padding:10px 14px}.stat span{font-size:15px}
+  .stat b{font-size:clamp(34px,5.4vw,56px)}
+  .big b{font-size:clamp(48px,8vw,80px)}
+}
+/* Phone portrait */
+@media(max-width:720px){
+  .card.stage{padding:10px;gap:10px;margin:10px 0}
+  .screen{padding:10px}
+  .screen .fig{height:clamp(150px,24vh,220px)}
+  #peek{font-size:13px;min-height:20px;margin-top:2px}
+  .ctl{gap:6px;margin-top:10px}
+  .ctl button{padding:0 4px}
+  .ctl .wide{display:none}
+  .stats{gap:6px}
+  .stat{padding:6px 8px}.stat b{font-size:24px}.stat span{font-size:12px}
+  .big b{font-size:34px}
+}
+/* Phone on its side: graph and controls left, readouts right, all in one screen */
+@media(orientation:landscape) and (max-height:520px){
+  main{padding-top:max(8px,env(safe-area-inset-top))}
+  h1{font-size:19px}.top .tag{display:none}.top{gap:8px}
+  .top button{min-height:38px}
+  #hrmsg{margin-top:4px!important;font-size:13px!important}
+  .card.stage{grid-template-columns:minmax(0,3fr) minmax(0,2fr);padding:8px;gap:8px;margin:8px 0}
+  .screen{padding:8px}
+  .screen .fig{height:calc(100dvh - 210px);min-height:110px}
+  #peek{display:none}
+  .ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+  .ctl button{min-height:44px;padding:0 4px}
+  .ctl .wide{display:none}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .stat{padding:4px 8px}.stat b{font-size:22px}.stat span{font-size:12px}
+  .big{display:flex;justify-content:space-between;align-items:baseline}
+  .big b{font-size:28px}
+}
 </style>
 <div class="card stage">
   <div>
@@ -60,10 +116,10 @@ label{display:inline-flex;gap:8px;align-items:center}
       <div class="fig"><svg id="prof" role="img" aria-label="Program profile in resistance levels"></svg></div>
       <div id="peek">Tap a bar to see its level and time.</div>
     </div>
-    <div class="row" style="margin-top:12px">
+    <div class="row ctl">
       <button id="start" disabled>Start</button>
       <button id="pause" class="sec" disabled>Pause</button>
-      <button id="skip" class="sec" disabled>Next segment</button>
+      <button id="skip" class="sec" disabled aria-label="Next segment">Next<span class="wide"> segment</span></button>
       <button id="stop" class="sec" disabled>Stop</button>
     </div>
   </div>

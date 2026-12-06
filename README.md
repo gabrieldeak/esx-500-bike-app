@@ -76,6 +76,9 @@ Keep the app on screen during a workout. iPadOS pauses apps in the background, w
 ## Using it
 
 1. Tap **Connect bike**, then pick `EW-BK-…`. Close the e-Health app first, because the bike accepts only one connection.
+   Optional: tap **Connect HR strap** and pick your chest strap (e.g. Garmin HRM 200). Wet the pads first so it wakes up,
+   and don't pair it in the system Bluetooth settings. Its heart rate replaces the bike's hand-grip value; if it drops,
+   the app reconnects on its own.
 2. Use **Test a level** to find the range your bike accepts, then set **Easiest** and **Hardest level**.
 3. Pick a program and a length, then tap **Start**. The graph shows the actual levels.
    Tap a bar to see its level and time.

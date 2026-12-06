@@ -29,6 +29,12 @@ the target level (0..23).
   The intensity is mapped linearly onto the Easiest..Hardest range.
 - The bike's real top level isn't confirmed yet. The owner tests it with "Test a level".
 
+## Heart rate strap (built 2026-12-06, not yet tested with the owner's Garmin HRM 200)
+
+Second Bluetooth connection to any strap with the standard Heart Rate service (0x180D, measurement 0x2A37).
+The strap value is used while fresh (< 3 s), otherwise the bike's hand-grip HR (byte 11). The app reconnects
+on its own every 3 s if the strap drops, and shows a wake-up / free-the-strap tip when it isn't found.
+
 ## Activity sync (built 2026-12-06, not yet tested on the bike or against Strava)
 
 The owner wants rides synced to **Strava** and **Garmin Connect**. Decided 2026-12-06. Code: recording, Strava and share in `src/main.js`; FIT in `src/fit.js`.

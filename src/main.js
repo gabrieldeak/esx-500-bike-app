@@ -65,6 +65,7 @@ function setConn(on, text) {
   const c = $('conn'); c.textContent = '';
   const d = document.createElement('span'); d.className = 'dot' + (on ? ' on' : ''); c.append(d, text);
   $('connect').textContent = on ? 'Disconnect' : 'Connect bike';
+  $('connect').classList.toggle('sec', on);   // once connected, Disconnect must not be the loudest button
   $('tset').disabled = !on;
   $('start').disabled = !on || !!run;
 }
@@ -74,10 +75,11 @@ function onPacket(dv) {
   if (v.length !== 20) { log('<< ' + hx(v)); return; }
   $('spd').textContent = (((v[12] << 8) | v[13]) / 10).toFixed(1);
   $('pow').textContent = (v[9] << 8) | v[10];
-  $('hr').textContent = v[11] || '–';
+  const h = hrNow(v[11]);
+  $('hr').textContent = h || '–';
   $('blev').textContent = v[15];
   $('cad').textContent = v[17];
-  cur = { at: Date.now(), p: (v[9] << 8) | v[10], c: v[17], s: ((v[12] << 8) | v[13]) / 10, h: v[11], kcal: (v[7] << 8) | v[8] };
+  cur = { at: Date.now(), p: (v[9] << 8) | v[10], c: v[17], s: ((v[12] << 8) | v[13]) / 10, h, kcal: (v[7] << 8) | v[8] };
 }
 
 function onDisconnected() {
@@ -111,6 +113,61 @@ async function connect() {
       : 'Not connected: ' + msg);
   }
 }
+
+// ---- Heart rate strap (standard Heart Rate service, e.g. Garmin HRM 200) ----
+const HRS = '0000180d-0000-1000-8000-00805f9b34fb';
+const HRM = '00002a37-0000-1000-8000-00805f9b34fb';
+const HR_TIP = 'Strap not found? Wet the two pads and wear it snug so it wakes up. Close other fitness apps, ' +
+  'turn off Bluetooth on other phones or tablets that used it, and don\'t pair it in the system Bluetooth settings.';
+let hrDev = null, hrUp = false, hrWanted = false, strapHr = 0, strapAt = 0;
+// Strap value while it is fresh, otherwise the bike's hand-grip value.
+const hrNow = (bikeHr) => (Date.now() - strapAt < 3000 ? strapHr : bikeHr);
+
+function onHr(dv) {
+  strapHr = dv.getUint8(0) & 1 ? dv.getUint16(1, true) : dv.getUint8(1);   // flags bit 0: 16-bit value
+  strapAt = Date.now();
+  $('hr').textContent = strapHr || '–';
+}
+function showHr(text) {
+  const b = $('hrconnect'), verb = hrWanted ? 'Disconnect' : 'Connect';
+  b.innerHTML = verb + ' HR<span class="wide"> strap</span>';
+  b.setAttribute('aria-label', verb + ' HR strap');
+  $('hrmsg').textContent = text;
+}
+async function hrStart() {
+  await BleClient.connect(hrDev, onHrLost, { timeout: 8000 });
+  await BleClient.startNotifications(hrDev, HRS, HRM, onHr);
+  hrUp = true;
+}
+async function onHrLost() {
+  hrUp = false; strapAt = 0;
+  if (!hrWanted) return;
+  showHr('Heart rate strap lost. Reconnecting… (using the bike\'s hand grips meanwhile)');
+  log('HR strap disconnected, reconnecting');
+  while (hrWanted && !hrUp) {
+    try { await hrStart(); showHr('Heart rate strap reconnected.'); log('HR strap reconnected'); }
+    catch { await new Promise((ok) => setTimeout(ok, 3000)); }
+  }
+}
+$('hrconnect').onclick = async () => {
+  if (hrWanted) {
+    hrWanted = false;
+    try { await BleClient.disconnect(hrDev); } catch {}
+    hrUp = false; strapAt = 0; showHr(''); return;
+  }
+  try {
+    await BleClient.initialize({ androidNeverForLocation: true });
+    const dev = await BleClient.requestDevice({ services: [HRS] });
+    hrDev = dev.deviceId; hrWanted = true;
+    showHr('Connecting to the strap…');
+    await hrStart();
+    showHr('Heart rate from ' + (dev.name || 'strap') + '.');
+  } catch (e) {
+    hrWanted = false; hrUp = false;
+    if (hrDev) { try { await BleClient.disconnect(hrDev); } catch {} }
+    showHr(HR_TIP + (/cancel/i.test(String(e.message || e)) ? '' : ' (' + (e.message || e) + ')'));
+  }
+};
 
 // ---- Levels and graph ----
 function range() {
