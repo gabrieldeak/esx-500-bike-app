@@ -13,7 +13,8 @@ The bike protocol (service `FFF0`, writes to `FFF2`, data on `FFF1`) comes from 
 
 | Path | What it is |
 |---|---|
-| `src/main.js` | All app logic (programs, Bluetooth, timer, graph). Edit this one. |
+| `src/main.js` | All app logic (programs, Bluetooth, timer, graph, ride recording, Strava). Edit this one. |
+| `src/fit.js` | Builds the FIT activity file. Tested by `npm test`. |
 | `www/` | The built web app. `www/app.js` is generated from `src/main.js`; don't edit it by hand. |
 | `scripts/setup-ios.sh` | One-time iPad project setup. |
 | `assets/icon-only.png` | App icon source. |
@@ -78,3 +79,5 @@ Keep the app on screen during a workout. iPadOS pauses apps in the background, w
 2. Use **Test a level** to find the range your bike accepts, then set **Easiest** and **Hardest level**.
 3. Pick a program and a length, then tap **Start**. The graph shows the actual levels.
    Tap a bar to see its level and time.
+4. When the program ends (or you tap **Stop** after at least a minute), the **Last ride** card offers
+   **Upload to Strava** (web app only) and **Save / share FIT** for Garmin Connect. See `docs/strava-setup.md`.

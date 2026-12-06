@@ -6,7 +6,8 @@ and develops on a Mac with Xcode and Android Studio.
 
 ## Stack
 
-- Plain JS, no framework. `src/main.js` is bundled by esbuild into `www/app.js` (`npm run build`).
+- Plain JS, no framework. `src/main.js` (+ `src/fit.js`) is bundled by esbuild into `www/app.js` (`npm run build`).
+  `npm test` runs `node --test` (FIT round-trip in `test/fit.test.js`).
 - Bluetooth: `@capacitor-community/bluetooth-le` (`BleClient`). Native inside Capacitor, Web Bluetooth in browsers.
 - Capacitor 8 provides the iPad app. The owner has no paid Apple developer account, so it is signed with
   a free Personal Team and the build expires every 7 days.
@@ -28,9 +29,10 @@ the target level (0..23).
   The intensity is mapped linearly onto the Easiest..Hardest range.
 - The bike's real top level isn't confirmed yet. The owner tests it with "Test a level".
 
-## Next task: activity sync
+## Activity sync (built 2026-12-06, not yet tested on the bike or against Strava)
 
-The owner wants rides synced to **Strava** and **Garmin Connect**. Decided 2026-12-06 (not yet built):
+The owner wants rides synced to **Strava** and **Garmin Connect**. Decided 2026-12-06. Code: recording, Strava and share in `src/main.js`; FIT in `src/fit.js`.
+Owner setup: `docs/strava-setup.md`. The FIT SDK grows `www/app.js` from 32 KB to ~470 KB (~75 KB gzipped).
 
 - **Recording:** starts on Start for a P1–P12 program and ends on Finish/Stop. No recording for free rides or
   "Test a level". One sample per second: power, cadence, speed, HR (left out when 0), distance (speed added up
@@ -52,5 +54,5 @@ The owner wants rides synced to **Strava** and **Garmin Connect**. Decided 2026-
   connect.garmin.com → Import Data. Share with `navigator.share({files})`, falling back to a download.
   On iPad, add `@capacitor/filesystem` + `@capacitor/share` only if `navigator.share` fails inside the app.
 - **Owner setup (one time):** create an app at strava.com/settings/api and set its Authorization Callback Domain
-  to the GitHub Pages domain (`<user>.github.io`). Write this in `docs/`.
+  to the GitHub Pages domain (`<user>.github.io`). See `docs/strava-setup.md`.
 - **Testing:** Strava sign-in, upload and Garmin import are tested by hand on the real bike.

@@ -3,6 +3,7 @@
 // Web Bluetooth in Chrome / Bluefy.
 import { BleClient } from '@capacitor-community/bluetooth-le';
 import { Capacitor } from '@capacitor/core';
+import { buildFit } from './fit.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -33,6 +34,7 @@ const clampLvl = (n) => Math.max(0, Math.min(23, Math.round(+n || 0)));
 
 let deviceId = null, busy = false, poll = null, level = 0, mode = 1;
 let sel = 'P4', run = null, timer = null, wake = null;
+let cur = null;   // latest bike readings, for recording
 
 // ---- Saved settings (per device, optional) ----
 const store = {
@@ -75,6 +77,7 @@ function onPacket(dv) {
   $('hr').textContent = v[11] || '–';
   $('blev').textContent = v[15];
   $('cad').textContent = v[17];
+  cur = { at: Date.now(), p: (v[9] << 8) | v[10], c: v[17], s: ((v[12] << 8) | v[13]) / 10, h: v[11], kcal: (v[7] << 8) | v[8] };
 }
 
 function onDisconnected() {
@@ -177,6 +180,7 @@ function apply() {
 }
 function tick() {
   if (!run || run.paused) return;
+  record();
   run.segLeft -= 1;
   if (run.segLeft <= 0) {
     run.seg++;
@@ -193,6 +197,7 @@ async function keepAwake(on) {
   } catch {}
 }
 function finish(msg) {
+  if (run) saveRide(run.rec);
   clearInterval(timer); run = null;
   level = range()[0]; $('tlev').textContent = level;
   $('seginfo').textContent = msg; $('tleft').textContent = '--:--';
@@ -202,14 +207,20 @@ function finish(msg) {
   keepAwake(false); draw();
 }
 $('start').onclick = () => {
-  run = { seg: 0, segLeft: segSecs(), paused: false };
+  const last = loadRide();
+  if (last && !last.uploaded && !last.saved && !confirm('Last ride not uploaded. Discard it?')) return;
+  run = { seg: 0, segLeft: segSecs(), paused: false, rec: newRec() };
   apply(); $('tleft').textContent = mmss(NSEG * segSecs());
   $('start').disabled = true;
   for (const id of ['pause', 'skip', 'stop']) $(id).disabled = false;
   clearInterval(timer); timer = setInterval(tick, 1000);
   keepAwake(true); draw();
 };
-$('pause').onclick = () => { if (!run) return; run.paused = !run.paused; $('pause').textContent = run.paused ? 'Resume' : 'Pause'; };
+$('pause').onclick = () => {
+  if (!run) return; run.paused = !run.paused;
+  run.rec.events.push([Date.now(), run.paused ? 'stopAll' : 'start']);
+  $('pause').textContent = run.paused ? 'Resume' : 'Pause';
+};
 $('skip').onclick = () => { if (run) { run.segLeft = 0.001; tick(); } };
 $('stop').onclick = () => finish('Stopped');
 $('connect').onclick = connect;
@@ -231,6 +242,161 @@ for (const id of ['lo', 'hi', 'dur']) {
   });
 }
 document.addEventListener('visibilitychange', () => { if (run && document.visibilityState === 'visible') keepAwake(true); });
+
+// ---- Ride recording and activity sync ----
+const NATIVE = Capacitor.isNativePlatform();
+const lastOf = (a) => a[a.length - 1];
+const newRec = () => ({ start: Date.now(), prog: sel, samples: [], events: [], d: 0, kcal0: null, kcal: 0 });
+
+function record() {
+  const r = run.rec, now = Date.now(), last = lastOf(r.samples);
+  // Seconds without a fresh packet (Bluetooth dropped) are left out, not filled with zeros.
+  if (!deviceId || !cur || now - cur.at > 3000 || (last && now - last[0] < 900)) return;
+  r.d += cur.s / 3.6;                      // the bike sends no distance: add up speed each second
+  if (r.kcal0 == null) r.kcal0 = cur.kcal;
+  r.kcal = Math.max(0, cur.kcal - r.kcal0);
+  r.samples.push([now, cur.p, cur.c, cur.s, cur.h, Math.round(r.d * 10) / 10]);
+}
+
+let lastRide;
+function loadRide() {
+  if (lastRide === undefined) { try { lastRide = JSON.parse(localStorage.getItem('esx500.ride')); } catch { lastRide = null; } }
+  return lastRide;
+}
+function putRide(r) {
+  lastRide = r;
+  try { localStorage.setItem('esx500.ride', JSON.stringify(r)); } catch (e) { log('could not store the ride: ' + (e.message || e)); }
+  showRide();
+}
+function saveRide(rec) {
+  if (rec.samples.length < 60) { log('ride under 60 s, not kept'); return; }
+  putRide({ start: rec.start, kcal: rec.kcal, samples: rec.samples, events: rec.events,
+    name: `ESX 500 · ${rec.prog} · ${Math.round(rec.samples.length / 60)} min`, uploaded: false, saved: false });
+  rideMsg('');
+}
+const rideMsg = (t) => { $('ridemsg').textContent = t; };
+function showRide() {
+  const r = loadRide();
+  $('ride').hidden = !r;
+  if (!r) return;
+  $('ridesum').textContent = `${r.name} · ${(lastOf(r.samples)[5] / 1000).toFixed(2)} km · ${new Date(r.start).toLocaleString()}`;
+  $('upload').hidden = NATIVE;
+  $('upload').disabled = !!r.uploaded;
+  if (r.uploaded) {
+    const m = $('ridemsg'); m.textContent = 'Uploaded to Strava ✓ ';
+    if (r.activityId) {
+      const a = document.createElement('a');
+      a.href = 'https://www.strava.com/activities/' + r.activityId; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View it';
+      m.append(a);
+    }
+  }
+}
+
+$('savefit').onclick = async () => {
+  const r = loadRide(); if (!r) return;
+  const name = 'esx500-' + new Date(r.start).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.fit';
+  try {
+    const file = new File([buildFit(r)], name, { type: 'application/octet-stream' });
+    let shared = false;
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: r.name }); shared = true; }
+      catch (e) { if (e.name === 'AbortError') throw e; }   // other share errors: fall back to a download
+    }
+    if (!shared) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file); a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+    r.saved = true; putRide(r);
+    if (!r.uploaded) rideMsg('FIT file saved. For Garmin, import it at connect.garmin.com → Import Data.');
+  } catch (e) { if (e.name !== 'AbortError') rideMsg('Could not save the file: ' + (e.message || e)); }
+};
+
+// Strava (web app only): the owner's own API app, OAuth back to this page, then POST /api/v3/uploads.
+const SV = 'https://www.strava.com';
+const here = location.origin + location.pathname;
+const stravaTok = () => { try { return JSON.parse(localStorage.getItem('esx500.strava')); } catch { return null; } };
+function setTok(t) {
+  try { t ? localStorage.setItem('esx500.strava', JSON.stringify(t)) : localStorage.removeItem('esx500.strava'); } catch {}
+  showStrava();
+}
+async function svFetch(url, opt) {
+  const res = await fetch(SV + url, opt);
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((j.message || 'Strava answered ' + res.status) + (j.errors?.length ? ': ' + j.errors.map((x) => x.field + ' ' + x.code).join(', ') : ''));
+  return j;
+}
+async function tokenCall(params) {
+  const j = await svFetch('/oauth/token', { method: 'POST',
+    body: new URLSearchParams({ client_id: store.get('sid', ''), client_secret: store.get('ssec', ''), ...params }) });
+  setTok({ access: j.access_token, refresh: j.refresh_token, exp: j.expires_at, who: j.athlete?.firstname || stravaTok()?.who || '' });
+}
+async function accessToken() {
+  const t = stravaTok();
+  if (!t) throw new Error('connect Strava first, in the Strava section below');
+  if (t.exp - 60 < Date.now() / 1000) await tokenCall({ grant_type: 'refresh_token', refresh_token: t.refresh });
+  return stravaTok().access;
+}
+function showStrava() {
+  const t = stravaTok();
+  $('sstat').textContent = t ? '· connected' + (t.who ? ' as ' + t.who : '') : '· not connected';
+  $('sconnect').textContent = t ? 'Disconnect' : 'Connect Strava';
+  $('sid').disabled = $('ssec').disabled = !!t;
+}
+
+$('upload').onclick = async () => {
+  const r = loadRide(); if (!r || r.uploaded) return;
+  $('upload').disabled = true;
+  try {
+    rideMsg('Uploading…');
+    const tok = await accessToken(), auth = { Authorization: 'Bearer ' + tok };
+    const fd = new FormData();
+    fd.append('file', new Blob([buildFit(r)]), 'ride.fit');
+    fd.append('data_type', 'fit'); fd.append('name', r.name); fd.append('trainer', '1');
+    fd.append('external_id', 'esx500-' + r.start);
+    let u = await svFetch('/api/v3/uploads', { method: 'POST', headers: auth, body: fd });
+    for (let i = 0; !u.activity_id && !u.error && i < 60; i++) {
+      rideMsg('Strava is processing the ride…');
+      await new Promise((ok) => setTimeout(ok, 2000));
+      u = await svFetch('/api/v3/uploads/' + u.id, { headers: auth });
+    }
+    const dup = /duplicate/i.test(u.error || '');
+    if (u.error && !dup) throw new Error(u.error.replace(/<[^>]*>/g, ''));
+    if (!u.activity_id && !dup) throw new Error('Strava is still processing it. Try again in a minute.');
+    r.uploaded = true;
+    r.activityId = u.activity_id || (u.error.match(/activities\/(\d+)/) || [])[1] || null;
+    putRide(r);
+  } catch (e) {
+    rideMsg('Upload failed: ' + (e.message || e));
+    $('upload').disabled = false;
+  }
+};
+
+$('sid').value = store.get('sid', ''); $('ssec').value = store.get('ssec', '');
+for (const id of ['sid', 'ssec']) $(id).addEventListener('input', () => store.set(id, $(id).value.trim()));
+$('sdom').textContent = location.hostname || 'this site';
+$('sconnect').onclick = () => {
+  // Disconnect only forgets the tokens here; full revoke is at strava.com/settings/apps
+  if (stravaTok()) { setTok(null); return; }
+  if (!store.get('sid', '') || !store.get('ssec', '')) { $('smsg').textContent = 'Enter the Client ID and Client secret first.'; return; }
+  location.href = SV + '/oauth/authorize?' + new URLSearchParams({
+    client_id: store.get('sid', ''), response_type: 'code', redirect_uri: here, approval_prompt: 'auto', scope: 'activity:write' });
+};
+if (NATIVE) $('strava').hidden = true;
+else {
+  const q = new URLSearchParams(location.search);
+  if (q.has('code') || q.has('error')) {
+    history.replaceState(null, '', here);
+    $('strava').open = true;
+    if (q.get('error')) $('smsg').textContent = 'Strava sign-in was cancelled.';
+    else if (!(q.get('scope') || '').includes('activity:write')) $('smsg').textContent = 'Allow "Upload your activities" on the Strava page, then connect again.';
+    else tokenCall({ grant_type: 'authorization_code', code: q.get('code') })
+      .then(() => { $('smsg').textContent = 'Strava connected.'; })
+      .catch((e) => { $('smsg').textContent = 'Strava sign-in failed: ' + e.message; });
+  }
+  showStrava();
+}
+showRide();
 
 // Offline support for the web version (not needed inside the native app)
 if (!Capacitor.isNativePlatform() && 'serviceWorker' in navigator && location.protocol === 'https:') {
