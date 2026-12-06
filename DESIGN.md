@@ -137,11 +137,11 @@ The device sits in the bike's tablet holder, an arm's length away, and is mostly
 The palette is mostly greys. Two lit colours, LED white and Console Red, do all the signalling.
 
 ### Primary
-- **Console Red** (`console-red`): the "now and go" colour. It marks the current program segment and its level number, the progress cursor, the time-left readout, the main action (Connect bike, Start, Upload to Strava), the selected program's outline and keyboard focus rings.
+- **Console Red** (`console-red`): the "now and go" colour. It marks the current program segment and its level number, the progress cursor, the time-left readout, the main action (Connect bike, Start, Resume, Resume ride, Save / share FIT), the selected program's outline and keyboard focus rings.
 
 ### Neutral
 - **Canvas** (`canvas`): the page background. Readout tiles, program keys and form fields use it too, so they read as inset into their panel.
-- **Panel** (`panel`): the card surface that groups each area: ride panel, program grid, settings, Strava section, log.
+- **Panel** (`panel`): the card surface that groups each area: ride panel, program grid, settings, log.
 - **Ink** (`ink`): main text and readout values.
 - **Muted Ink** (`muted-ink`): labels, help text, connection status and the summary lines on cards.
 - **Key Edge** (`key-edge`): the 2px outline of secondary buttons and inputs, and the idle connection dot.
@@ -185,12 +185,12 @@ The palette is mostly greys. Two lit colours, LED white and Console Red, do all 
 
 ## Layout
 
-The page is one centred column, at most 1000px wide, with 16px padding that also respects the device's safe areas. Its order never changes: the header (title, connection status, Connect HR strap, Connect bike), the ride panel, the Last ride card when there is one, the program grid, settings, the Strava section, then the Bluetooth log.
+The page is one centred column, at most 1000px wide, with 16px padding that also respects the device's safe areas. Its order never changes: the header (title, connection status, Connect HR strap, Connect bike), the ride panel, the Unfinished ride card or the Last ride card when there is one (hidden during a ride), the program grid, settings, then the Bluetooth log.
 
-The ride panel is the one part that changes shape per device, so the graph, the four ride controls and every readout fit on one screen without scrolling:
+The ride panel is the one part that changes shape per device, so the graph, the three ride controls and every readout fit on one screen without scrolling:
 
 - **Desktop and iPad landscape:** the graph takes two thirds of the width, with the controls under it. The readouts sit to the right in two columns, with time left spanning the top.
-- **iPad portrait (721–1100px wide, upright):** one column. The graph is followed by four equal-width controls, then time left on its own row, then a 3×2 grid of large readouts.
+- **iPad portrait (721–1100px wide, upright):** one column. The graph is followed by the three ride controls, then time left on its own row, then a 3×2 grid of large readouts.
 - **Phone portrait (720px wide or less):** one column. Same order as iPad portrait, with a shorter graph (clamp(150px, 24vh, 220px)), tighter spacing and smaller readouts.
 - **Phone held sideways (landscape, height 520px or less):** the graph and controls take the left three fifths and the readouts the right two fifths. The graph's height fills the remaining screen, and the tap hint is hidden.
 - **Narrow phones (400px or less):** button labels drop their last word ("Connect HR", "Next") so nothing wraps.
@@ -214,10 +214,11 @@ Corners are gently rounded and get rounder as the element gets bigger: level seg
 Flat, solid keys, like the console's own buttons.
 - **Shape:** 8px corners, at least 44px tall. Ride controls are 52px tall on touch screens.
 - **Primary:** Console Red with white text, 18px side padding. Used for the main action in each area only.
-- **Secondary:** transparent, with Ink text and a 2px Key Edge outline. Used for Pause, Next segment, Stop, Connect HR strap, Save / share FIT, and Disconnect once connected.
+- **Secondary:** transparent, with Ink text and a 2px Key Edge outline. Used for Pause, Next segment, Stop, Connect HR strap, Save what was recorded, Discard, and Disconnect once connected.
 - **Focus:** a 3px Console Red outline, 2px outside the key.
 - **Disabled:** 40% opacity and the normal cursor.
-- **Ride controls:** Start, Pause, Next segment and Stop share one row as four equal keys on phones and iPad portrait.
+- **Ride controls:** three keys in one row. The first is Start (red), then Pause (secondary) while riding, then Resume (red) when paused. Next segment becomes Finish on the last segment. Stop sits 12px further away from Next.
+- **Armed:** Stop, and Finish on the last segment, need two taps. The first tap turns the key into "Confirm stop" or "Confirm finish" with a Console Red outline and text for 3 seconds.
 
 ### Readout tiles
 - **Style:** a Canvas tile with 8px corners inset into the ride panel. The small label sits above a bold, fixed-width value.
@@ -232,11 +233,17 @@ Flat, solid keys, like the console's own buttons.
 - **Background:** Panel.
 - **Shadow Strategy:** none; see Elevation & Depth.
 - **Internal Padding:** 16px, reduced to 8–10px on phones for the ride panel.
-- **Collapsible cards** (Strava, Bluetooth log): the same card, with a bold title as the summary line.
+- **Collapsible cards** (Bluetooth log): the same card, with a bold title as the summary line.
 
 ### Inputs / Fields
 - **Style:** a Canvas fill, Ink text, a 2px Key Edge outline, 8px corners and 44px tall.
 - **Focus:** the shared 3px Console Red focus ring.
+
+### Ride states
+- **Before a ride:** time left shows the planned length in Ink, not red. The screen header shows the program, its length and level range (e.g. "P4 20 min · levels 1–10").
+- **Riding:** time left turns Console Red, its label adds "● Rec" (red dot) or "no bike data". The screen's top right shows "Seg 6/16 · next L12 in 0:23" when the next segment changes level. When the level changes, the Target level tile gets a 2px Console Red inner ring for 3 seconds.
+- **Paused:** "Paused" (or "Bike lost · reconnecting…") in bold LED White, the current column and cursor turn Screen Label grey, time left turns Muted Ink, and Resume becomes the red key.
+- **During a ride** the program keys are disabled at 40% opacity and the Last ride card is hidden.
 
 ### Console Screen with Program Graph (signature component)
 The heart of the app. On the Console Black screen, the program name sits top left and the segment status top right. Below is a stepped bar graph: 16 columns, each a stack of rounded segments, one per real resistance level. Horizontal grid lines mark every 4 levels, and the level number sits above each bar. Ridden columns turn Spent Segment grey, the current column and its number turn Console Red, and a 2px red cursor moves across the current column as time passes. Tapping a column shows its level and time range.
@@ -247,7 +254,7 @@ The heart of the app. On the Console Black screen, the program name sits top lef
 - **Do** keep Console Red for the current segment, the cursor, time left, focus and the one main action per area.
 - **Do** keep the console screen Console Black in both light and dark mode.
 - **Do** use fixed-width figures for every number on screen.
-- **Do** keep the graph, the four ride controls and all readouts on one screen during a ride, at every size listed under Layout.
+- **Do** keep the graph, the three ride controls and all readouts on one screen during a ride, at every size listed under Layout.
 - **Do** make ride controls at least 52px tall on touch screens, and every other control at least 44px.
 - **Do** use the secondary key style for Disconnect and Stop.
 

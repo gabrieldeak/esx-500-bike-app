@@ -64,10 +64,10 @@ const pollFrame = () => [0xf2,0xc3,0x07,mode,clampLvl(level),0,0,0,0xff,0xff,0];
 function setConn(on, text) {
   const c = $('conn'); c.textContent = '';
   const d = document.createElement('span'); d.className = 'dot' + (on ? ' on' : ''); c.append(d, text);
-  $('connect').textContent = on ? 'Disconnect' : 'Connect bike';
-  $('connect').classList.toggle('sec', on);   // once connected, Disconnect must not be the loudest button
+  $('connect').textContent = bikeWanted ? 'Disconnect' : 'Connect bike';
+  $('connect').classList.toggle('sec', bikeWanted);   // once connected, Disconnect must not be the loudest button
   $('tset').disabled = !on;
-  $('start').disabled = !on || !!run;
+  controls(); showResume();
 }
 
 function onPacket(dv) {
@@ -82,43 +82,72 @@ function onPacket(dv) {
   cur = { at: Date.now(), p: (v[9] << 8) | v[10], c: v[17], s: ((v[12] << 8) | v[13]) / 10, h, kcal: (v[7] << 8) | v[8] };
 }
 
-function onDisconnected() {
-  clearInterval(poll); poll = null; deviceId = null;
-  setConn(false, 'Disconnected');
-  log('bike disconnected');
-}
-
-async function connect() {
-  if (deviceId) { try { await BleClient.disconnect(deviceId); } catch {} onDisconnected(); return; }
+// The bike: bikeWanted = the owner wants it connected; a drop while wanted pauses the ride and reconnects.
+let bikeDev = null, bikeWanted = false, bikeRetrying = false;
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+function bikeDown() { clearInterval(poll); poll = null; deviceId = null; }
+async function bikeStart() {
+  await BleClient.connect(bikeDev.id, onBikeLost, { timeout: 8000 });
   try {
-    await BleClient.initialize({ androidNeverForLocation: true });
-    const dev = await BleClient.requestDevice({ namePrefix: 'EW-BK', optionalServices: [SVC] });
-    setConn(false, 'Connecting…');
-    await BleClient.connect(dev.deviceId, onDisconnected);
-    deviceId = dev.deviceId;
+    deviceId = bikeDev.id;
     await BleClient.startNotifications(deviceId, SVC, RX, onPacket);
     mode = 1;
-    for (const b of INIT) { await send(b); await new Promise((r) => setTimeout(r, 300)); }
-    mode = 4; level = run ? level : 0;
+    for (const b of INIT) { await send(b); await sleep(300); }
+    mode = 4;
+    if (!run) level = 0;
+    clearInterval(poll);
     poll = setInterval(async () => {
       if (busy || !deviceId) return;
       busy = true; await send(pollFrame(), true); busy = false;
     }, 250);
-    setConn(true, 'Connected to ' + (dev.name || 'bike'));
+  } catch (e) { bikeDown(); throw e; }
+  setConn(true, 'Connected to ' + bikeDev.name);
+}
+async function onBikeLost() {
+  bikeDown();
+  if (!bikeWanted) { setConn(false, 'Disconnected'); return; }
+  if (run && !run.paused) setPaused(true, 'bike');
+  setConn(false, 'Bike connection lost · reconnecting…');
+  log('bike disconnected, reconnecting');
+  if (bikeRetrying) return;
+  bikeRetrying = true;
+  while (bikeWanted && !deviceId) {
+    try {
+      await bikeStart(); log('bike reconnected');
+      if (run?.paused && run.why === 'bike') setPaused(false);
+    } catch { await sleep(3000); }
+  }
+  bikeRetrying = false;
+}
+async function connect() {
+  if (bikeWanted) {
+    if (run && !confirm('Disconnect the bike? The ride will pause.')) return;
+    if (run && !run.paused) setPaused(true, 'user');
+    bikeWanted = false;
+    try { await BleClient.disconnect(bikeDev.id); } catch {}
+    bikeDown(); setConn(false, 'Disconnected'); return;
+  }
+  try {
+    await BleClient.initialize({ androidNeverForLocation: true });
+    const dev = await BleClient.requestDevice({ namePrefix: 'EW-BK', optionalServices: [SVC] });
+    bikeDev = { id: dev.deviceId, name: dev.name || 'bike' }; bikeWanted = true;
+    setConn(false, 'Connecting…');
+    await bikeStart();
   } catch (e) {
-    deviceId = null;
+    bikeWanted = false; bikeDown();
     const msg = String(e.message || e);
-    setConn(false, /not available|unsupported|globally disabled|not supported/i.test(msg)
-      ? 'Bluetooth isn\'t available here — use Chrome on Android, Bluefy on iPad, or the iPad app'
-      : 'Not connected: ' + msg);
+    setConn(false, /cancel/i.test(msg) ? 'Not connected'
+      : /not available|unsupported|globally disabled|not supported/i.test(msg)
+        ? 'Bluetooth isn\'t available here. Use Chrome on Android, Bluefy on iPad, or the iPad app.'
+        : 'Bike not found. Close the e-Health app, wake the console by pedalling, then try again.');
+    log('connect failed: ' + msg);
   }
 }
 
 // ---- Heart rate strap (standard Heart Rate service, e.g. Garmin HRM 200) ----
 const HRS = '0000180d-0000-1000-8000-00805f9b34fb';
 const HRM = '00002a37-0000-1000-8000-00805f9b34fb';
-const HR_TIP = 'Strap not found? Wet the two pads and wear it snug so it wakes up. Close other fitness apps, ' +
-  'turn off Bluetooth on other phones or tablets that used it, and don\'t pair it in the system Bluetooth settings.';
+const HR_TIP = 'Strap not found. Wet the pads, close other fitness apps and turn off Bluetooth on other devices that used it.';
 let hrDev = null, hrUp = false, hrWanted = false, strapHr = 0, strapAt = 0;
 // Strap value while it is fresh, otherwise the bike's hand-grip value.
 const hrNow = (bikeHr) => (Date.now() - strapAt < 3000 ? strapHr : bikeHr);
@@ -165,7 +194,9 @@ $('hrconnect').onclick = async () => {
   } catch (e) {
     hrWanted = false; hrUp = false;
     if (hrDev) { try { await BleClient.disconnect(hrDev); } catch {} }
-    showHr(HR_TIP + (/cancel/i.test(String(e.message || e)) ? '' : ' (' + (e.message || e) + ')'));
+    const msg = String(e.message || e);
+    showHr(/cancel/i.test(msg) ? '' : HR_TIP);
+    log('HR strap failed: ' + msg);
   }
 };
 
@@ -175,7 +206,7 @@ function range() {
   return [lo, hi];
 }
 const lvlFor = (v) => { const [lo, hi] = range(); return Math.round(lo + ((v - 1) / 7) * (hi - lo)); };
-const segSecs = () => (+$('dur').value * 60) / NSEG;
+const segSecs = () => run ? run.segS : (+$('dur').value * 60) / NSEG;   // length is fixed once a ride starts
 const mmss = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
 function mini(arr) {
@@ -202,21 +233,24 @@ function draw() {
   }
   levels.forEach((lv, i) => {
     const cur = run && i === run.seg, done = run && i < run.seg;
-    const fill = cur ? '#e1251b' : done ? '#5d646b' : '#f2f4f5';
+    const now = run?.paused ? '#98a1a9' : '#e1251b';
+    const fill = cur ? now : done ? '#5d646b' : '#f2f4f5';
     const x = left + i * cw;
     for (let r = 0; r < lv; r++) {
       const y = top + ch - (r + 1) * rh;
       out += `<rect x="${x + cw*.12}" y="${y + Math.min(rh*.12, 1.5)}" width="${cw*.76}" height="${Math.max(1, rh - Math.min(rh*.24, 3))}" rx="1.5" fill="${fill}"/>`;
     }
-    if (cw >= 16) out += `<text x="${x + cw/2}" y="${top + ch - lv*rh - 5}" fill="${cur ? '#e1251b' : '#98a1a9'}" font-size="11" text-anchor="middle">${lv}</text>`;
+    if (cw >= 16) out += `<text x="${x + cw/2}" y="${top + ch - lv*rh - 5}" fill="${cur ? now : '#98a1a9'}" font-size="11" text-anchor="middle">${lv}</text>`;
   });
   if (run) {
     const x = left + (run.seg + 1 - run.segLeft / segSecs()) * cw;
-    out += `<line x1="${x}" x2="${x}" y1="${top}" y2="${top + ch}" stroke="#e1251b" stroke-width="2"/>`;
+    out += `<line x1="${x}" x2="${x}" y1="${top}" y2="${top + ch}" stroke="${run.paused ? '#98a1a9' : '#e1251b'}" stroke-width="2"/>`;
   }
   svg.innerHTML = out;
   svg.dataset.left = left; svg.dataset.cw = cw;
   $('pname').textContent = sel;
+  const [lo, hi2] = range();
+  $('pmeta').textContent = `${Math.round(segSecs() * NSEG / 60)} min · levels ${lo}–${hi2}`;
 }
 const ro = new ResizeObserver(draw); ro.observe(svg);
 
@@ -229,11 +263,52 @@ svg.addEventListener('click', (e) => {
 });
 
 // ---- Workout ----
+// run = { prog, seg, segLeft, segS, paused, why: 'user' | 'bike', n, rec }
+function controls() {
+  const s = $('start'), k = $('skip'), st = $('stage');
+  s.textContent = !run ? 'Start' : run.paused ? 'Resume' : 'Pause';
+  s.classList.toggle('sec', !!run && !run.paused);           // Pause is secondary; Start and Resume are "go"
+  s.disabled = !deviceId && !(run && !run.paused);           // can always pause, needs the bike to go
+  k.disabled = $('stop').disabled = !run;
+  if (!k.dataset.armed) k.innerHTML = run && run.seg === NSEG - 1 ? 'Finish' : 'Next<span class="wide"> segment</span>';
+  k.setAttribute('aria-label', run && run.seg === NSEG - 1 ? 'Finish ride' : 'Next segment');
+  if (!$('stop').dataset.armed) $('stop').textContent = 'Stop';
+  st.classList.toggle('running', !!run);
+  st.classList.toggle('paused', !!run?.paused);
+  $('dur').disabled = !!run;
+  for (const b of $('grid').children) b.disabled = !!run;
+  const rec = !!run && !run.paused && !!deviceId && !!cur && Date.now() - cur.at < 3000;
+  $('recstat').innerHTML = !run || run.paused ? '' : rec ? ' · <span class="recdot">●</span> Rec' : ' · no bike data';
+  if (!run) $('tleft').textContent = mmss(segSecs() * NSEG);
+  showRide();
+}
+// One accidental tap must not end a ride: the first tap arms the key for 3 s, the second acts.
+function armed(btn, label, act) {
+  if (btn.dataset.armed) { clearTimeout(+btn.dataset.armed); delete btn.dataset.armed; btn.classList.remove('armed'); act(); return; }
+  btn.textContent = label; btn.classList.add('armed');
+  btn.dataset.armed = setTimeout(() => { delete btn.dataset.armed; btn.classList.remove('armed'); controls(); }, 3000);
+}
+function status() {
+  if (!run) return;
+  let t;
+  if (run.paused) t = run.why === 'bike' ? 'Bike lost · reconnecting…' : 'Paused';
+  else if (run.seg === NSEG - 1) t = `Seg ${NSEG}/${NSEG} · last`;
+  else {
+    const next = lvlFor(P[run.prog][run.seg + 1]);
+    t = `Seg ${run.seg + 1}/${NSEG}` + (next !== level ? ` · next L${next} in ${mmss(run.segLeft)}` : '');
+  }
+  $('seginfo').textContent = t;
+}
 function apply() {
-  level = lvlFor(P[sel][run.seg]);
+  const prev = level;
+  level = lvlFor(P[run.prog][run.seg]);
   $('tlev').textContent = level;
-  $('seginfo').textContent = 'Segment ' + (run.seg + 1) + ' / ' + NSEG;
+  if (prev !== level) {                       // flag the resistance change on the Target tile for 3 s
+    const t = $('tlev').parentElement; t.classList.add('chg');
+    clearTimeout(apply.t); apply.t = setTimeout(() => t.classList.remove('chg'), 3000);
+  }
   log('segment ' + (run.seg + 1) + ' → level ' + level);
+  status();
 }
 function tick() {
   if (!run || run.paused) return;
@@ -241,11 +316,18 @@ function tick() {
   run.segLeft -= 1;
   if (run.segLeft <= 0) {
     run.seg++;
-    if (run.seg >= NSEG) { finish('Done — nice work'); return; }
-    run.segLeft = segSecs(); apply();
+    if (run.seg >= NSEG) { finish('done'); return; }
+    run.segLeft = run.segS; apply(); saveRun();
   }
-  $('tleft').textContent = mmss((NSEG - 1 - run.seg) * segSecs() + run.segLeft);
-  draw();
+  if (++run.n % 15 === 0) saveRun();
+  $('tleft').textContent = mmss((NSEG - 1 - run.seg) * run.segS + run.segLeft);
+  status(); controls(); draw();
+}
+function setPaused(p, why) {
+  if (!run || run.paused === p) return;
+  run.paused = p; run.why = p ? why : null;
+  run.rec.events.push([Date.now(), p ? 'stopAll' : 'start']);
+  saveRun(); status(); controls(); draw();
 }
 async function keepAwake(on) {
   try {
@@ -253,33 +335,38 @@ async function keepAwake(on) {
     else if (!on && wake) { await wake.release(); wake = null; }
   } catch {}
 }
-function finish(msg) {
-  if (run) saveRide(run.rec);
-  clearInterval(timer); run = null;
+function go(r) {                              // start or resume a run
+  run = r; sel = r.prog;
+  for (const x of $('grid').children) x.setAttribute('aria-pressed', x.dataset.p === sel);
+  level = -1; apply();
+  $('tleft').textContent = mmss((NSEG - 1 - run.seg) * run.segS + run.segLeft);
+  clearInterval(timer); timer = setInterval(tick, 1000);
+  saveRun(); keepAwake(true); controls(); draw();
+}
+function finish(kind) {
+  const rec = run.rec, kept = saveRide(rec), ridden = mmss(rec.samples.length);
+  clearInterval(timer); run = null; saveRun();
   level = range()[0]; $('tlev').textContent = level;
-  $('seginfo').textContent = msg; $('tleft').textContent = '--:--';
-  $('start').disabled = !deviceId;
-  for (const id of ['pause', 'skip', 'stop']) $(id).disabled = true;
-  $('pause').textContent = 'Pause';
-  keepAwake(false); draw();
+  $('seginfo').textContent = kind === 'done' ? `${sel} finished · ${ridden} ridden`
+    : kept ? `Stopped · ${ridden} ridden` : 'Stopped · under a minute, not saved';
+  for (const id of ['skip', 'stop']) { const b = $(id); clearTimeout(+b.dataset.armed); delete b.dataset.armed; b.classList.remove('armed'); }
+  keepAwake(false); controls(); draw();
+  if (kept) $('ride').scrollIntoView({ block: 'nearest' });
 }
 $('start').onclick = () => {
+  if (run) { setPaused(!run.paused, 'user'); return; }
+  if (pending && !confirm('Start a new ride? The unfinished ride will be discarded.')) return;
+  if (pending) { pending = null; showResume(); }
   const last = loadRide();
-  if (last && !last.uploaded && !last.saved && !confirm('Last ride not uploaded. Discard it?')) return;
-  run = { seg: 0, segLeft: segSecs(), paused: false, rec: newRec() };
-  apply(); $('tleft').textContent = mmss(NSEG * segSecs());
-  $('start').disabled = true;
-  for (const id of ['pause', 'skip', 'stop']) $(id).disabled = false;
-  clearInterval(timer); timer = setInterval(tick, 1000);
-  keepAwake(true); draw();
+  if (last && !last.saved && !confirm('Start a new ride? The last ride hasn\'t been saved as a FIT file and will be replaced.')) return;
+  go({ prog: sel, seg: 0, segS: (+$('dur').value * 60) / NSEG, segLeft: (+$('dur').value * 60) / NSEG, paused: false, why: null, n: 0, rec: newRec() });
 };
-$('pause').onclick = () => {
-  if (!run) return; run.paused = !run.paused;
-  run.rec.events.push([Date.now(), run.paused ? 'stopAll' : 'start']);
-  $('pause').textContent = run.paused ? 'Resume' : 'Pause';
+$('skip').onclick = () => {
+  if (!run) return;
+  if (run.seg === NSEG - 1) armed($('skip'), 'Confirm finish', () => finish('done'));
+  else { run.segLeft = 0.001; tick(); }
 };
-$('skip').onclick = () => { if (run) { run.segLeft = 0.001; tick(); } };
-$('stop').onclick = () => finish('Stopped');
+$('stop').onclick = () => { if (run) armed($('stop'), 'Confirm stop', () => finish('stopped')); };
 $('connect').onclick = connect;
 $('tset').onclick = () => { level = clampLvl($('tl').value); $('tlev').textContent = level; log('level → ' + level); };
 
@@ -295,13 +382,17 @@ for (const id of ['lo', 'hi', 'dur']) {
   $(id).addEventListener('input', () => {
     store.set(id, $(id).value);
     if (run) apply();
+    else controls();
     draw();
   });
 }
-document.addEventListener('visibilitychange', () => { if (run && document.visibilityState === 'visible') keepAwake(true); });
+document.addEventListener('visibilitychange', () => {
+  if (!run) return;
+  if (document.visibilityState === 'visible') keepAwake(true); else saveRun();
+});
+addEventListener('pagehide', () => saveRun());
 
 // ---- Ride recording and activity sync ----
-const NATIVE = Capacitor.isNativePlatform();
 const lastOf = (a) => a[a.length - 1];
 const newRec = () => ({ start: Date.now(), prog: sel, samples: [], events: [], d: 0, kcal0: null, kcal: 0 });
 
@@ -326,27 +417,25 @@ function putRide(r) {
   showRide();
 }
 function saveRide(rec) {
-  if (rec.samples.length < 60) { log('ride under 60 s, not kept'); return; }
+  if (rec.samples.length < 60) { log('ride under 60 s, not kept'); return false; }
   putRide({ start: rec.start, kcal: rec.kcal, samples: rec.samples, events: rec.events,
-    name: `ESX 500 · ${rec.prog} · ${Math.round(rec.samples.length / 60)} min`, uploaded: false, saved: false });
+    name: `ESX 500 · ${rec.prog} · ${Math.round(rec.samples.length / 60)} min`, saved: false });
   rideMsg('');
+  return true;
 }
 const rideMsg = (t) => { $('ridemsg').textContent = t; };
 function showRide() {
   const r = loadRide();
-  $('ride').hidden = !r;
-  if (!r) return;
-  $('ridesum').textContent = `${r.name} · ${(lastOf(r.samples)[5] / 1000).toFixed(2)} km · ${new Date(r.start).toLocaleString()}`;
-  $('upload').hidden = NATIVE;
-  $('upload').disabled = !!r.uploaded;
-  if (r.uploaded) {
-    const m = $('ridemsg'); m.textContent = 'Uploaded to Strava ✓ ';
-    if (r.activityId) {
-      const a = document.createElement('a');
-      a.href = 'https://www.strava.com/activities/' + r.activityId; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View it';
-      m.append(a);
-    }
-  }
+  $('ride').hidden = !r || !!run;             // the last ride stays out of the way during a new one
+  if (!r || run) return;
+  const n = r.samples.length, avg = (i) => Math.round(r.samples.reduce((a, s) => a + s[i], 0) / n);
+  const hr = r.samples.filter((s) => s[4]), ahr = hr.length ? Math.round(hr.reduce((a, s) => a + s[4], 0) / hr.length) : 0;
+  $('ridename').textContent = r.name;
+  $('ridesum').textContent = [
+    new Date(r.start).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    mmss(n) + ' moving', (lastOf(r.samples)[5] / 1000).toFixed(2) + ' km', 'avg ' + avg(1) + ' W',
+    ahr ? 'avg ' + ahr + ' bpm' : '', r.kcal ? r.kcal + ' kcal' : '',
+  ].filter(Boolean).join(' · ');
 }
 
 $('savefit').onclick = async () => {
@@ -365,95 +454,49 @@ $('savefit').onclick = async () => {
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     }
     r.saved = true; putRide(r);
-    if (!r.uploaded) rideMsg('FIT file saved. For Garmin, import it at connect.garmin.com → Import Data.');
+    rideMsg('FIT file saved. Import it at connect.garmin.com (it syncs to Strava if linked), or upload it at strava.com/upload/select.');
   } catch (e) { if (e.name !== 'AbortError') rideMsg('Could not save the file: ' + (e.message || e)); }
 };
 
-// Strava (web app only): the owner's own API app, OAuth back to this page, then POST /api/v3/uploads.
-const SV = 'https://www.strava.com';
-const here = location.origin + location.pathname;
-const stravaTok = () => { try { return JSON.parse(localStorage.getItem('esx500.strava')); } catch { return null; } };
-function setTok(t) {
-  try { t ? localStorage.setItem('esx500.strava', JSON.stringify(t)) : localStorage.removeItem('esx500.strava'); } catch {}
-  showStrava();
-}
-async function svFetch(url, opt) {
-  const res = await fetch(SV + url, opt);
-  const j = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((j.message || 'Strava answered ' + res.status) + (j.errors?.length ? ': ' + j.errors.map((x) => x.field + ' ' + x.code).join(', ') : ''));
-  return j;
-}
-async function tokenCall(params) {
-  const j = await svFetch('/oauth/token', { method: 'POST',
-    body: new URLSearchParams({ client_id: store.get('sid', ''), client_secret: store.get('ssec', ''), ...params }) });
-  setTok({ access: j.access_token, refresh: j.refresh_token, exp: j.expires_at, who: j.athlete?.firstname || stravaTok()?.who || '' });
-}
-async function accessToken() {
-  const t = stravaTok();
-  if (!t) throw new Error('connect Strava first, in the Strava section below');
-  if (t.exp - 60 < Date.now() / 1000) await tokenCall({ grant_type: 'refresh_token', refresh_token: t.refresh });
-  return stravaTok().access;
-}
-function showStrava() {
-  const t = stravaTok();
-  $('sstat').textContent = t ? '· connected' + (t.who ? ' as ' + t.who : '') : '· not connected';
-  $('sconnect').textContent = t ? 'Disconnect' : 'Connect Strava';
-  $('sid').disabled = $('ssec').disabled = !!t;
-}
-
-$('upload').onclick = async () => {
-  const r = loadRide(); if (!r || r.uploaded) return;
-  $('upload').disabled = true;
+// ---- Unfinished ride: saved every 15 s so a reload, crash or closed tab doesn't lose it ----
+function saveRun() {
   try {
-    rideMsg('Uploading…');
-    const tok = await accessToken(), auth = { Authorization: 'Bearer ' + tok };
-    const fd = new FormData();
-    fd.append('file', new Blob([buildFit(r)]), 'ride.fit');
-    fd.append('data_type', 'fit'); fd.append('name', r.name); fd.append('trainer', '1');
-    fd.append('external_id', 'esx500-' + r.start);
-    let u = await svFetch('/api/v3/uploads', { method: 'POST', headers: auth, body: fd });
-    for (let i = 0; !u.activity_id && !u.error && i < 60; i++) {
-      rideMsg('Strava is processing the ride…');
-      await new Promise((ok) => setTimeout(ok, 2000));
-      u = await svFetch('/api/v3/uploads/' + u.id, { headers: auth });
-    }
-    const dup = /duplicate/i.test(u.error || '');
-    if (u.error && !dup) throw new Error(u.error.replace(/<[^>]*>/g, ''));
-    if (!u.activity_id && !dup) throw new Error('Strava is still processing it. Try again in a minute.');
-    r.uploaded = true;
-    r.activityId = u.activity_id || (u.error.match(/activities\/(\d+)/) || [])[1] || null;
-    putRide(r);
-  } catch (e) {
-    rideMsg('Upload failed: ' + (e.message || e));
-    $('upload').disabled = false;
-  }
-};
-
-$('sid').value = store.get('sid', ''); $('ssec').value = store.get('ssec', '');
-for (const id of ['sid', 'ssec']) $(id).addEventListener('input', () => store.set(id, $(id).value.trim()));
-$('sdom').textContent = location.hostname || 'this site';
-$('sconnect').onclick = () => {
-  // Disconnect only forgets the tokens here; full revoke is at strava.com/settings/apps
-  if (stravaTok()) { setTok(null); return; }
-  if (!store.get('sid', '') || !store.get('ssec', '')) { $('smsg').textContent = 'Enter the Client ID and Client secret first.'; return; }
-  location.href = SV + '/oauth/authorize?' + new URLSearchParams({
-    client_id: store.get('sid', ''), response_type: 'code', redirect_uri: here, approval_prompt: 'auto', scope: 'activity:write' });
-};
-if (NATIVE) $('strava').hidden = true;
-else {
-  const q = new URLSearchParams(location.search);
-  if (q.has('code') || q.has('error')) {
-    history.replaceState(null, '', here);
-    $('strava').open = true;
-    if (q.get('error')) $('smsg').textContent = 'Strava sign-in was cancelled.';
-    else if (!(q.get('scope') || '').includes('activity:write')) $('smsg').textContent = 'Allow "Upload your activities" on the Strava page, then connect again.';
-    else tokenCall({ grant_type: 'authorization_code', code: q.get('code') })
-      .then(() => { $('smsg').textContent = 'Strava connected.'; })
-      .catch((e) => { $('smsg').textContent = 'Strava sign-in failed: ' + e.message; });
-  }
-  showStrava();
+    if (run) localStorage.setItem('esx500.run', JSON.stringify({ ...run, savedAt: Date.now() }));
+    else localStorage.removeItem('esx500.run');
+  } catch (e) { log('could not store the ride in progress: ' + (e.message || e)); }
 }
+let pending = null;
+try { pending = JSON.parse(localStorage.getItem('esx500.run')); } catch {}
+function showResume() {
+  $('resume').hidden = !pending;
+  if (!pending) return;
+  const left = (NSEG - 1 - pending.seg) * pending.segS + pending.segLeft;
+  $('resumesum').textContent = `${pending.prog}, segment ${pending.seg + 1} of ${NSEG}, ${mmss(left)} left, ` +
+    `${mmss(pending.rec.samples.length)} recorded.`;
+  $('resumego').disabled = !deviceId;
+  $('resumehint').textContent = deviceId ? '' : 'Connect the bike to resume.';
+}
+$('resumego').onclick = () => {
+  const r = pending; pending = null; showResume();
+  // the time the app was closed counts as a pause in the file
+  if (!r.paused) r.rec.events.push([r.savedAt, 'stopAll']);
+  r.rec.events.push([Date.now(), 'start']);
+  r.paused = false; r.why = null;
+  go(r);
+};
+$('resumesave').onclick = () => {
+  const kept = saveRide(pending.rec);
+  pending = null; saveRun(); showResume();
+  rideMsg(kept ? '' : 'Under a minute was recorded, so nothing was kept.');
+  if (!kept) $('seginfo').textContent = 'Unfinished ride under a minute, not saved';
+};
+$('resumedrop').onclick = () => {
+  if (!confirm('Discard the unfinished ride? Its recording will be lost.')) return;
+  pending = null; saveRun(); showResume();
+};
+showResume();
 showRide();
+controls();
 
 // Offline support for the web version (not needed inside the native app)
 if (!Capacitor.isNativePlatform() && 'serviceWorker' in navigator && location.protocol === 'https:') {

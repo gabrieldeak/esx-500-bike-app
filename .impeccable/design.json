@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-06T23:08:00+00:00",
+  "generatedAt": "2026-12-06T23:24:58+00:00",
   "title": "Design System: ESX 500 Programs",
   "extensions": {
     "colorMeta": {
@@ -270,7 +270,7 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one main action in an area: Connect bike, Start, Upload to Strava.",
+      "description": "The one main action in an area: Connect bike, Start, Resume, Resume ride, Save / share FIT.",
       "html": "<button class=\"ds-btn-primary\">Connect bike</button>",
       "css": ".ds-btn-primary{font:600 16px system-ui,-apple-system,sans-serif;min-height:44px;border-radius:8px;padding:0 18px;cursor:pointer;border:0;background:var(--red, #e1251b);color:#fff} .ds-btn-primary:focus-visible{outline:3px solid var(--red, #e1251b);outline-offset:2px} .ds-btn-primary:disabled{opacity:.4;cursor:default}"
     },
@@ -278,7 +278,7 @@
       "name": "Secondary Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Pause, Next segment, Stop, Connect HR strap, Save / share FIT, and Disconnect once connected.",
+      "description": "Pause, Next segment, Stop, Connect HR strap, Save what was recorded, Discard, and Disconnect once connected.",
       "html": "<button class=\"ds-btn-sec\">Pause</button>",
       "css": ".ds-btn-sec{font:600 16px system-ui,-apple-system,sans-serif;min-height:44px;border-radius:8px;padding:0 18px;cursor:pointer;background:transparent;color:var(--ink, #eef1f3);border:2px solid var(--dim, #30363c)} .ds-btn-sec:focus-visible{outline:3px solid var(--red, #e1251b);outline-offset:2px} .ds-btn-sec:disabled{opacity:.4;cursor:default}"
     },
@@ -286,9 +286,9 @@
       "name": "Ride Controls",
       "kind": "custom",
       "refersTo": "button-ride-control",
-      "description": "Start, Pause, Next and Stop as four equal 52px keys on touch screens.",
-      "html": "<div class=\"ds-ctl\"><button class=\"ds-ctl-go\">Start</button><button>Pause</button><button>Next</button><button>Stop</button></div>",
-      "css": ".ds-ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:412px} .ds-ctl button{font:600 16px system-ui,-apple-system,sans-serif;min-height:52px;border-radius:8px;padding:0 4px;cursor:pointer;background:transparent;color:var(--ink, #eef1f3);border:2px solid var(--dim, #30363c)} .ds-ctl .ds-ctl-go{background:var(--red, #e1251b);color:#fff;border-color:transparent} .ds-ctl button:focus-visible{outline:3px solid var(--red, #e1251b);outline-offset:2px}"
+      "description": "Three 52px keys on touch screens: Start/Pause/Resume, Next (Finish on the last segment), and Stop set 12px apart. Stop and Finish arm on the first tap.",
+      "html": "<div class=\"ds-ctl\"><button class=\"ds-ctl-go\">Resume</button><button>Next</button><button class=\"ds-ctl-stop ds-armed\">Confirm stop</button></div>",
+      "css": ".ds-ctl{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;max-width:412px} .ds-ctl button{font:600 16px system-ui,-apple-system,sans-serif;min-height:52px;border-radius:8px;padding:0 4px;cursor:pointer;background:transparent;color:var(--ink, #eef1f3);border:2px solid var(--dim, #30363c)} .ds-ctl .ds-ctl-go{background:var(--red, #e1251b);color:#fff;border-color:transparent} .ds-ctl button:focus-visible{outline:3px solid var(--red, #e1251b);outline-offset:2px} .ds-ctl .ds-ctl-stop{margin-left:12px} .ds-ctl .ds-armed{border-color:var(--red, #e1251b);color:var(--red, #e1251b)}"
     },
     {
       "name": "Field",

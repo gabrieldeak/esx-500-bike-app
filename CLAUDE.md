@@ -35,30 +35,20 @@ Second Bluetooth connection to any strap with the standard Heart Rate service (0
 The strap value is used while fresh (< 3 s), otherwise the bike's hand-grip HR (byte 11). The app reconnects
 on its own every 3 s if the strap drops, and shows a wake-up / free-the-strap tip when it isn't found.
 
-## Activity sync (built 2026-12-06, not yet tested on the bike or against Strava)
+## Activity sync (built 2026-12-06, not yet tested on the bike)
 
-The owner wants rides synced to **Strava** and **Garmin Connect**. Decided 2026-12-06. Code: recording, Strava and share in `src/main.js`; FIT in `src/fit.js`.
-Owner setup: `docs/strava-setup.md`. The FIT SDK grows `www/app.js` from 32 KB to ~470 KB (~75 KB gzipped).
+Rides go to **Garmin Connect** and **Strava** by hand, from a FIT file. Direct Strava upload was built and then
+removed on 2026-12-06: Strava's API needs a paid subscription (owner's finding). Garmin has no upload API for
+individuals. Owner steps: `docs/activity-sync.md`. The FIT SDK grows `www/app.js` from 32 KB to ~470 KB (~75 KB gzipped).
 
-- **Recording:** starts on Start for a P1–P12 program and ends on Finish/Stop. No recording for free rides or
-  "Test a level". One sample per second: power, cadence, speed, HR (left out when 0), distance (speed added up
-  each second, because the bike sends no distance). Pauses are marked with FIT timer stop/start events.
-  Seconds while Bluetooth is disconnected are left out, not filled with zeros. Rides under 60 s are thrown away.
-  The session summary includes the bike's kcal (bytes 7–8). The resistance level is not written to the file.
-- **File:** FIT only (no TCX), sport cycling, sub-sport indoor_cycling, built with `@garmin/fitsdk`.
-  One `node --test` test builds a file from fake samples and reads it back with the SDK's decoder.
-- **Storage:** only the last ride, in localStorage, kept until it is uploaded or saved. Starting a new ride over
-  an unsent one asks "Last ride not uploaded. Discard it?" first.
-- **Finish screen:** two buttons, Upload to Strava (PWA only) and Save/Share FIT. Nothing uploads automatically.
-- **Strava (PWA only):** the owner's own Strava API app. Client ID, secret and tokens live in localStorage,
-  set in a collapsible "Strava" settings section (Connect/Disconnect, status). Scope `activity:write`.
-  Sign-in returns to the GitHub Pages URL. Strava allows browser requests from any site
-  (`Access-Control-Allow-Origin: *` on `/oauth/token` and `/api/v3/uploads`, checked 2026-12-06), so no proxy
-  or CapacitorHttp is needed. Upload name: `ESX 500 · P3 · 30 min`, no description, account-default visibility.
-  The app checks `/uploads/:id` until the activity exists, then shows a link. A duplicate counts as uploaded.
-- **Garmin:** no public upload API for individuals. Save/Share the FIT file, then import it at
-  connect.garmin.com → Import Data. Share with `navigator.share({files})`, falling back to a download.
-  On iPad, add `@capacitor/filesystem` + `@capacitor/share` only if `navigator.share` fails inside the app.
-- **Owner setup (one time):** create an app at strava.com/settings/api and set its Authorization Callback Domain
-  to the GitHub Pages domain (`<user>.github.io`). See `docs/strava-setup.md`.
-- **Testing:** Strava sign-in, upload and Garmin import are tested by hand on the real bike.
+- **Recording:** starts on Start for a P1–P12 program and ends on Finish/Stop. One sample per second: power,
+  cadence, speed, HR (left out when 0), distance (speed added up each second; the bike sends no distance).
+  Pauses are FIT timer stop/start events. Seconds without fresh bike data are left out. Rides under 60 s are dropped.
+- **File:** FIT only, cycling / indoor_cycling, `src/fit.js` with `@garmin/fitsdk`, round-trip tested by `npm test`.
+- **Storage:** the last finished ride (`esx500.ride`) until it is saved as FIT; a new ride over an unsaved one asks
+  first. The ride in progress (`esx500.run`) is saved every 15 s, on pause, on segment change and on page hide; on
+  load the app offers Resume ride / Save what was recorded / Discard. Closed time counts as a pause in the file.
+- **Ride safety:** Stop and Finish need two taps (3 s window). A bike dropout pauses the ride ("bike" reason) and
+  reconnects every 3 s, resuming on success. Disconnecting the bike mid-ride asks first and pauses.
+- **Share:** `navigator.share({files})`, falling back to a download. On iPad, add `@capacitor/filesystem` +
+  `@capacitor/share` only if `navigator.share` fails inside the app.

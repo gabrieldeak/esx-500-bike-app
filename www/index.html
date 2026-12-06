@@ -59,15 +59,24 @@ label{display:inline-flex;gap:8px;align-items:center}
 /* readouts are read from the saddle, an arm's length or more away: values scale with the screen */
 .stat{background:var(--bg);border-radius:8px;padding:8px 10px}.stat b{display:block;font-size:clamp(22px,2.8vw,38px);line-height:1.15}
 .stat span{font-size:13px;color:var(--mute)}
-.big{grid-column:1/-1}.big b{font-size:clamp(30px,4.6vw,60px);color:var(--red)}
+.big{grid-column:1/-1}.big b{font-size:clamp(30px,4.6vw,60px)}
 #peek{min-height:22px;font-size:14px;color:#98a1a9;margin-top:6px}
-.ctl{margin-top:12px}
+.shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
+#pname{font-size:20px}#pmeta,#seginfo{color:#98a1a9;font-size:15px}#seginfo{text-align:right}
+.ctl{margin-top:12px}.ctl #stop{margin-left:12px}          /* keep Stop apart from Next */
+.ctl button.armed{border-color:var(--red);color:var(--red)}
+.big b{color:var(--ink)}                                     /* red only while the ride runs */
+.stage.running .big b{color:var(--red)}
+.stage.paused .big b{color:var(--mute)}
+.stage.paused #seginfo{color:#f2f4f5;font-weight:700}
+#recstat{color:var(--mute)}.recdot{color:var(--red)}
+.stat.chg{box-shadow:inset 0 0 0 2px var(--red)}            /* level just changed */
 @media(pointer:coarse){.ctl button{min-height:52px}}   /* sweaty fingers, mid-ride */
 
 /* Single column: phones, and tablets held upright (iPad portrait) */
 @media(max-width:720px),(orientation:portrait) and (max-width:1100px){
   .stage{grid-template-columns:1fr}
-  .ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .ctl{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px}
   .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
   .big{display:flex;justify-content:space-between;align-items:center;gap:12px}
 }
@@ -83,6 +92,7 @@ label{display:inline-flex;gap:8px;align-items:center}
   .screen{padding:10px}
   .screen .fig{height:clamp(150px,24vh,220px)}
   #peek{font-size:13px;min-height:20px;margin-top:2px}
+  #pmeta,#seginfo{font-size:13px}
   .ctl{gap:6px;margin-top:10px}
   .ctl button{padding:0 4px}
   .ctl .wide{display:none}
@@ -100,7 +110,7 @@ label{display:inline-flex;gap:8px;align-items:center}
   .screen{padding:8px}
   .screen .fig{height:calc(100dvh - 210px);min-height:110px}
   #peek{display:none}
-  .ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+  .ctl{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;margin-top:8px}
   .ctl button{min-height:44px;padding:0 4px}
   .ctl .wide{display:none}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -109,35 +119,42 @@ label{display:inline-flex;gap:8px;align-items:center}
   .big b{font-size:28px}
 }
 </style>
-<div class="card stage">
+<div class="card stage" id="stage">
   <div>
     <div class="screen">
-      <div class="row" style="justify-content:space-between;margin-bottom:6px"><b id="pname" style="font-size:20px">P4</b><span id="seginfo" style="color:#98a1a9">Ready</span></div>
+      <div class="shead"><div><b id="pname">P4</b> <span id="pmeta"></span></div><span id="seginfo">Ready</span></div>
       <div class="fig"><svg id="prof" role="img" aria-label="Program profile in resistance levels"></svg></div>
       <div id="peek">Tap a bar to see its level and time.</div>
     </div>
     <div class="row ctl">
       <button id="start" disabled>Start</button>
-      <button id="pause" class="sec" disabled>Pause</button>
       <button id="skip" class="sec" disabled aria-label="Next segment">Next<span class="wide"> segment</span></button>
       <button id="stop" class="sec" disabled>Stop</button>
     </div>
   </div>
   <div class="stats">
-    <div class="stat big"><span>Time left</span><b id="tleft">--:--</b></div>
+    <div class="stat big"><span>Time left<span id="recstat"></span></span><b id="tleft">--:--</b></div>
     <div class="stat"><span>Target level</span><b id="tlev">–</b></div>
     <div class="stat"><span>Bike level</span><b id="blev">–</b></div>
     <div class="stat"><span>Cadence rpm</span><b id="cad">–</b></div>
     <div class="stat"><span>Power W</span><b id="pow">–</b></div>
     <div class="stat"><span>Speed km/h</span><b id="spd">–</b></div>
-    <div class="stat"><span>Heart rate</span><b id="hr">–</b></div>
+    <div class="stat"><span>Heart rate bpm</span><b id="hr">–</b></div>
   </div>
+</div>
+
+<div class="card" id="resume" hidden>
+  <h2>Unfinished ride</h2>
+  <p id="resumesum" style="margin:0 0 10px"></p>
+  <div class="row"><button id="resumego">Resume ride</button><button id="resumesave" class="sec">Save what was recorded</button><button id="resumedrop" class="sec">Discard</button></div>
+  <p id="resumehint" class="mute" role="status" style="margin:10px 0 0"></p>
 </div>
 
 <div class="card" id="ride" hidden>
   <h2>Last ride</h2>
-  <p id="ridesum" class="mute" style="margin:0 0 10px"></p>
-  <div class="row"><button id="upload">Upload to Strava</button><button id="savefit" class="sec">Save / share FIT</button></div>
+  <p style="margin:0"><b id="ridename"></b></p>
+  <p id="ridesum" class="mute" style="margin:2px 0 12px"></p>
+  <div class="row"><button id="savefit">Save / share FIT</button></div>
   <p id="ridemsg" role="status" style="margin:10px 0 0;min-height:24px"></p>
 </div>
 
@@ -146,6 +163,7 @@ label{display:inline-flex;gap:8px;align-items:center}
 .prog{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-height:74px;padding:8px 10px;background:var(--bg);color:var(--ink);border:2px solid transparent;text-align:left}
 .prog[aria-pressed=true]{border-color:var(--red)}
 .prog svg{width:100%;height:34px}
+.prog:disabled{opacity:.4}
 </style>
 <div class="card">
   <h2>Choose a program</h2>
@@ -164,16 +182,6 @@ label{display:inline-flex;gap:8px;align-items:center}
   <p class="mute" style="margin-top:0">Pedal, set a level and check that the console and the "Bike level" readout follow it.</p>
   <div class="row"><input id="tl" type="number" inputmode="numeric" min="0" max="23" value="3" style="width:80px"><button id="tset" class="sec" disabled>Set level</button></div>
 </div>
-
-<details class="card" id="strava"><summary><b>Strava</b> <span id="sstat" class="mute"></span></summary>
-  <p class="mute">One-time setup: create an API app at strava.com/settings/api and set its Authorization Callback Domain to <code id="sdom"></code>. Then paste its Client ID and Client secret here. They stay on this device.</p>
-  <div class="row">
-    <label>Client ID <input id="sid" inputmode="numeric" autocomplete="off" style="width:120px"></label>
-    <label>Client secret <input id="ssec" type="password" autocomplete="off" style="width:220px"></label>
-    <button id="sconnect">Connect Strava</button>
-  </div>
-  <p id="smsg" role="status" style="margin:10px 0 0"></p>
-</details>
 
 <details class="card"><summary><b>Bluetooth log</b></summary><pre id="log" style="font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:260px;overflow:auto;margin:10px 0 0"></pre></details>
 </main>
