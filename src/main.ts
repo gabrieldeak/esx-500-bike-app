@@ -3,9 +3,15 @@
 // Web Bluetooth in Chrome / Bluefy.
 import { BleClient } from '@capacitor-community/bluetooth-le';
 import { Capacitor } from '@capacitor/core';
-import { buildFit } from './fit.js';
+import { buildFit, type Ride, type RideEvent, type Sample } from './fit.ts';
 
-const $ = (id) => document.getElementById(id);
+// Every id used here is in www/index.html, so lookups never come back empty.
+const $ = (id: string) => document.getElementById(id) as HTMLElement;
+const $btn = (id: string) => $(id) as HTMLButtonElement;
+const $field = (id: string) => $(id) as HTMLInputElement | HTMLSelectElement;
+const setText = (id: string, v: string | number) => { $(id).textContent = String(v); };
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const isAbort = (e: unknown) => (e as { name?: string } | null)?.name === 'AbortError';
 
 // ---- Programs: 16 segments, relative intensity 1..8 (copied from the console icons) ----
 const P = {
@@ -16,6 +22,8 @@ const P = {
   P9: [1,1,2,2,3,4,5,6,6,7,7,8,8,8,7,6],  P10:[2,3,5,7,7,6,5,6,7,8,7,6,5,4,3,2],
   P11:[4,6,4,6,4,6,4,6,4,6,4,6,4,6,4,6],  P12:[1,8,1,1,8,1,1,8,1,1,8,1,1,8,1,1],
 };
+type Program = keyof typeof P;
+const isProgram = (p: unknown): p is Program => typeof p === 'string' && p in P;
 const NSEG = 16;
 
 // ---- Bike protocol (Sportstech EW-BK, as used by qdomyos-zwift) ----
@@ -28,44 +36,56 @@ const INIT = [
   [0xf2,0xc4,0x0d,0,0,0,0,0,0,0,0,0,0,0xff,0xff,0xff,0],
   [0xf2,0xc3,0x07,0x01,0,0,0,0,0xff,0xff,0],
 ];
-const frame = (b) => { const a = Uint8Array.from(b); a[a.length-1] = b.slice(0,-1).reduce((x,y)=>x+y,0) & 255; return a; };
-const hx = (a) => Array.from(a, (b) => b.toString(16).padStart(2,'0')).join(' ');
-const clampLvl = (n) => Math.max(0, Math.min(23, Math.round(+n || 0)));
+const frame = (b: number[]) => { const a = Uint8Array.from(b); a[a.length-1] = b.slice(0,-1).reduce((x,y)=>x+y,0) & 255; return a; };
+const hx = (a: Uint8Array) => Array.from(a, (b) => b.toString(16).padStart(2,'0')).join(' ');
+const clampLvl = (n: unknown) => Math.max(0, Math.min(23, Math.round(Number(n) || 0)));
 
-let deviceId = null, busy = false, poll = null, level = 0, mode = 1;
-let sel = 'P4', run = null, timer = null, wake = null;
-let cur = null;   // latest bike readings, for recording
+/** A ride in progress. Saved to localStorage as-is, so it survives a reload. */
+interface Rec { start: number; samples: Sample[]; events: RideEvent[]; d: number; kcal0: number | null; kcal: number }
+interface Run { prog: Program; seg: number; segS: number; segLeft: number; paused: boolean; why: 'user' | 'bike' | null; n: number; rec: Rec }
+interface SavedRun extends Run { savedAt: number }
+/** The last finished ride, kept until it is saved as FIT. */
+interface LastRide extends Ride { prog?: Program; name: string; saved: boolean }
+/** Latest bike readings, for recording. */
+interface Reading { at: number; p: number; c: number; s: number; h: number; kcal: number }
+/** Finished-ride view, shown until the next Start or a setup change. */
+interface Done { prog: Program; ridden: string; kept: boolean; kind: 'done' | 'stopped'; msg: string }
+
+let deviceId: string | null = null, busy = false, level = 0, mode = 1;
+let poll: number | undefined, timer: number | undefined, wake: WakeLockSentinel | null = null;
+let sel: Program = 'P4', run: Run | null = null;
+let cur: Reading | null = null;
 
 // ---- Saved settings (per device, optional) ----
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('esx500.' + k); return v == null ? d : v; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('esx500.' + k, v); } catch {} },
+  get(k: string, d: string) { try { return localStorage.getItem('esx500.' + k) ?? d; } catch { return d; } },
+  set(k: string, v: string | number) { try { localStorage.setItem('esx500.' + k, String(v)); } catch {} },
 };
-sel = P[store.get('prog', 'P4')] ? store.get('prog', 'P4') : 'P4';
-$('dur').value = store.get('dur', '20');
-$('lo').value = store.get('lo', '1');
-$('hi').value = store.get('hi', '10');
+const savedProg = store.get('prog', 'P4');
+sel = isProgram(savedProg) ? savedProg : 'P4';
+$field('dur').value = store.get('dur', '20');
+$field('lo').value = store.get('lo', '1');
+$field('hi').value = store.get('hi', '10');
 
-function log(s) {
+function log(s: string) {
   const l = $('log');
   l.textContent = (new Date().toLocaleTimeString() + '  ' + s + '\n' + l.textContent).slice(0, 8000);
 }
 
-async function send(bytes, quiet) {
+async function send(bytes: number[], quiet = false) {
   if (!deviceId) return;
   const f = frame(bytes);
   try {
     await BleClient.write(deviceId, SVC, TX, new DataView(f.buffer));
     if (!quiet) log('>> ' + hx(f));
-  } catch (e) { log('write failed: ' + (e.message || e)); }
+  } catch (e) { log('write failed: ' + errMsg(e)); }
 }
 const pollFrame = () => [0xf2,0xc3,0x07,mode,clampLvl(level),0,0,0,0xff,0xff,0];
 
-
 const narrow = () => matchMedia('(max-width:500px)').matches;
-const bikeMsg = (t) => { $('bikemsg').textContent = t; };
+const bikeMsg = (t: string) => setText('bikemsg', t);
 
-function setConn(on, text) {
+function setConn(on: boolean, text: string) {
   const c = $('conn'); c.textContent = '';
   const d = document.createElement('span'); d.className = 'dot' + (on ? ' on' : ''); c.append(d, text);
   controls();
@@ -73,38 +93,40 @@ function setConn(on, text) {
 
 // Live readouts go blank when bike data stops, so frozen numbers never pass for live ones.
 let stale = true;
+const tile = (id: string) => $(id).parentElement as HTMLElement;
 function clearReadouts() {
-  for (const id of ['blev', 'cad', 'pow', 'spd']) $(id).textContent = '–';
-  if (Date.now() - strapAt >= 3000) { $('hr').textContent = '–'; $('hrsrc').textContent = ''; }
-  $('blev').parentElement.classList.remove('warn'); $('blevnote').textContent = '';
+  for (const id of ['blev', 'cad', 'pow', 'spd']) setText(id, '–');
+  if (Date.now() - strapAt >= 3000) { setText('hr', '–'); setText('hrsrc', ''); }
+  tile('blev').classList.remove('warn'); setText('blevnote', '');
   stale = true;
 }
 let misSince = 0;
-function onPacket(dv) {
+function onPacket(dv: DataView) {
   const v = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
   if (v.length !== 20) { log('<< ' + hx(v)); return; }
   stale = false;
-  $('spd').textContent = (((v[12] << 8) | v[13]) / 10).toFixed(1);
-  $('pow').textContent = (v[9] << 8) | v[10];
+  setText('spd', (((v[12] << 8) | v[13]) / 10).toFixed(1));
+  setText('pow', (v[9] << 8) | v[10]);
   const h = hrNow(v[11]);
-  $('hr').textContent = h || '–';
-  $('hrsrc').textContent = Date.now() - strapAt < 3000 ? ' · strap' : v[11] ? ' · grips' : '';
-  $('blev').textContent = v[15];
-  $('cad').textContent = v[17];
+  setText('hr', h || '–');
+  setText('hrsrc', Date.now() - strapAt < 3000 ? ' · strap' : v[11] ? ' · grips' : '');
+  setText('blev', v[15]);
+  setText('cad', v[17]);
   cur = { at: Date.now(), p: (v[9] << 8) | v[10], c: v[17], s: ((v[12] << 8) | v[13]) / 10, h, kcal: (v[7] << 8) | v[8] };
   // Bike level not following the target for 5 s during a ride: flag it
   const off = !!run && !run.paused && v[15] !== level;
   if (!off) misSince = 0; else if (!misSince) misSince = Date.now();
   const warn = off && Date.now() - misSince > 5000;
-  $('blev').parentElement.classList.toggle('warn', warn);
-  $('blevnote').textContent = warn ? 'Not following' : '';
+  tile('blev').classList.toggle('warn', warn);
+  setText('blevnote', warn ? 'Not following' : '');
 }
 
 // The bike: bikeWanted = the owner wants it connected; a drop while wanted pauses the ride and reconnects.
-let bikeDev = null, bikeWanted = false, bikeRetrying = false, lostAt = 0;
-const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
-function bikeDown() { clearInterval(poll); poll = null; deviceId = null; clearReadouts(); }
+let bikeDev: { id: string; name: string } | null = null, bikeWanted = false, bikeRetrying = false, lostAt = 0;
+const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+function bikeDown() { clearInterval(poll); poll = undefined; deviceId = null; clearReadouts(); }
 async function bikeStart() {
+  if (!bikeDev) throw new Error('no bike chosen');
   await BleClient.connect(bikeDev.id, onBikeLost, { timeout: 8000 });
   try {
     deviceId = bikeDev.id;
@@ -114,7 +136,7 @@ async function bikeStart() {
     mode = 4;
     if (!run) level = 0;
     clearInterval(poll);
-    poll = setInterval(async () => {
+    poll = window.setInterval(async () => {
       if (busy || !deviceId) return;
       busy = true; await send(pollFrame(), true); busy = false;
     }, 250);
@@ -143,12 +165,12 @@ async function onBikeLost() {
 async function disconnectBike() {
   if (run && !run.paused) setPaused(true, 'user');
   bikeWanted = false;
-  try { await BleClient.disconnect(bikeDev.id); } catch {}
+  try { if (bikeDev) await BleClient.disconnect(bikeDev.id); } catch {}
   bikeDown(); setConn(false, 'Disconnected');
 }
 async function connect() {
   if (bikeWanted) {
-    if (run) armed($('connect'), narrow() ? 'Confirm' : 'Confirm disconnect', disconnectBike);   // mid-ride: two taps
+    if (run) armed($btn('connect'), narrow() ? 'Confirm' : 'Confirm disconnect', disconnectBike);   // mid-ride: two taps
     else disconnectBike();
     return;
   }
@@ -160,7 +182,7 @@ async function connect() {
     await bikeStart();
   } catch (e) {
     bikeWanted = false; bikeDown();
-    const msg = String(e.message || e);
+    const msg = errMsg(e);
     setConn(false, 'Not connected');
     bikeMsg(/cancel/i.test(msg) ? ''
       : /not available|unsupported|globally disabled|not supported/i.test(msg)
@@ -174,29 +196,30 @@ async function connect() {
 const HRS = '0000180d-0000-1000-8000-00805f9b34fb';
 const HRM = '00002a37-0000-1000-8000-00805f9b34fb';
 const HR_TIP = 'Strap not found. Wet the pads, close other fitness apps and turn off Bluetooth on other devices that used it.';
-let hrDev = null, hrUp = false, hrWanted = false, strapHr = 0, strapAt = 0;
+let hrDev: string | null = null, hrUp = false, hrWanted = false, strapHr = 0, strapAt = 0;
 // Strap value while it is fresh, otherwise the bike's hand-grip value.
-const hrNow = (bikeHr) => (Date.now() - strapAt < 3000 ? strapHr : bikeHr);
+const hrNow = (bikeHr: number) => (Date.now() - strapAt < 3000 ? strapHr : bikeHr);
 
-function onHr(dv) {
+function onHr(dv: DataView) {
   strapHr = dv.getUint8(0) & 1 ? dv.getUint16(1, true) : dv.getUint8(1);   // flags bit 0: 16-bit value
   strapAt = Date.now();
-  $('hr').textContent = strapHr || '–';
-  $('hrsrc').textContent = ' · strap';
+  setText('hr', strapHr || '–');
+  setText('hrsrc', ' · strap');
 }
-function showHr(text) {
+function showHr(text: string) {
   const b = $('hrconnect'), verb = hrWanted ? 'Disconnect' : 'Connect';
   b.innerHTML = verb + ' HR<span class="wide"> strap</span>';
   b.setAttribute('aria-label', verb + ' HR strap');
-  $('hrmsg').textContent = text;     // problems only; the working state shows in the Heart rate tile
+  setText('hrmsg', text);     // problems only; the working state shows in the Heart rate tile
 }
 async function hrStart() {
+  if (!hrDev) throw new Error('no strap chosen');
   await BleClient.connect(hrDev, onHrLost, { timeout: 8000 });
   await BleClient.startNotifications(hrDev, HRS, HRM, onHr);
   hrUp = true;
 }
 async function onHrLost() {
-  hrUp = false; strapAt = 0; $('hrsrc').textContent = '';
+  hrUp = false; strapAt = 0; setText('hrsrc', '');
   if (!hrWanted) return;
   showHr('Heart rate strap lost. Reconnecting… (using the bike\'s hand grips meanwhile)');
   log('HR strap disconnected, reconnecting');
@@ -205,11 +228,11 @@ async function onHrLost() {
     catch { await sleep(3000); }
   }
 }
-$('hrconnect').onclick = async () => {
+$btn('hrconnect').onclick = async () => {
   if (hrWanted) {
     hrWanted = false;
-    try { await BleClient.disconnect(hrDev); } catch {}
-    hrUp = false; strapAt = 0; $('hrsrc').textContent = ''; showHr(''); return;
+    try { if (hrDev) await BleClient.disconnect(hrDev); } catch {}
+    hrUp = false; strapAt = 0; setText('hrsrc', ''); showHr(''); return;
   }
   try {
     await BleClient.initialize({ androidNeverForLocation: true });
@@ -221,30 +244,33 @@ $('hrconnect').onclick = async () => {
   } catch (e) {
     hrWanted = false; hrUp = false;
     if (hrDev) { try { await BleClient.disconnect(hrDev); } catch {} }
-    const msg = String(e.message || e);
+    const msg = errMsg(e);
     showHr(/cancel/i.test(msg) ? '' : HR_TIP);
     log('HR strap failed: ' + msg);
   }
 };
 
 // ---- Levels and graph ----
-function range() {
+function range(): [number, number] {
   const lo = clampLvl(store.get('lo', '1')), hi = Math.max(lo, clampLvl(store.get('hi', '10')));   // committed values, not half-typed ones
   return [lo, hi];
 }
-const lvlFor = (v) => { const [lo, hi] = range(); return Math.round(lo + ((v - 1) / 7) * (hi - lo)); };
-const segSecs = () => run ? run.segS : (+$('dur').value * 60) / NSEG;   // length is fixed once a ride starts
-const mmss = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const lvlFor = (v: number) => { const [lo, hi] = range(); return Math.round(lo + ((v - 1) / 7) * (hi - lo)); };
+const segSecs = () => run ? run.segS : (+$field('dur').value * 60) / NSEG;   // length is fixed once a ride starts
+const mmss = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
-function mini(arr) {
+function mini(arr: number[]) {
   return '<svg viewBox="0 0 64 34" preserveAspectRatio="none" aria-hidden="true">' +
     arr.map((v, i) => `<rect x="${i*4+.5}" y="${34-v*4}" width="3" height="${v*4}" fill="currentColor"/>`).join('') + '</svg>';
 }
-$('grid').innerHTML = Object.keys(P).map((k) =>
+$('grid').innerHTML = (Object.keys(P) as Program[]).map((k) =>
   `<button class="prog" data-p="${k}" aria-pressed="${k === sel}"><b>${k}</b>${mini(P[k])}</button>`).join('');
+const progKeys = () => Array.from($('grid').children as HTMLCollectionOf<HTMLButtonElement>);
+const progOf = (b: HTMLElement) => b.dataset.p as Program;
 
-let done = null;   // finished-ride view: { prog, ridden, kept, kind } until the next Start or a setup change
+let done: Done | null = null;
 const svg = $('prof');
+let gLeft = 0, gCw = 1;     // graph geometry, for tap-to-peek
 function draw() {
   const W = svg.clientWidth, H = svg.clientHeight;
   const [lo, hi] = range();
@@ -252,9 +278,9 @@ function draw() {
   const levels = P[prog].map(lvlFor);
   // text equivalents of the graph, for screen readers
   svg.setAttribute('aria-label', `${prog}, ${Math.round(segSecs() * NSEG / 60)} minutes, levels by segment: ${levels.join(', ')}`);
-  for (const b of $('grid').children) b.setAttribute('aria-label', `${b.dataset.p}: levels ${P[b.dataset.p].map(lvlFor).join(', ')}`);
-  $('pname').textContent = prog;
-  $('pmeta').textContent = `${Math.round(segSecs() * NSEG / 60)} min · levels ${lo}–${hi}`;
+  for (const b of progKeys()) b.setAttribute('aria-label', `${progOf(b)}: levels ${P[progOf(b)].map(lvlFor).join(', ')}`);
+  setText('pname', prog);
+  setText('pmeta', `${Math.round(segSecs() * NSEG / 60)} min · levels ${lo}–${hi}`);
   if (!W || !H) return;
   const scale = Math.max(12, hi);              // fixed floor so narrowing the range visibly squashes the shape
   const left = 26, top = 18, ch = H - top - 4, cw = (W - left) / NSEG, rh = ch / scale;
@@ -267,75 +293,74 @@ function draw() {
   }
   const now = run?.paused ? '#98a1a9' : '#e1251b';
   levels.forEach((lv, i) => {
-    const cur = run && i === run.seg, spent = (run && i < run.seg) || (done && done.kind === 'done');
-    const fill = cur ? now : spent ? '#5d646b' : '#f2f4f5';
+    const isCur = !!run && i === run.seg, spent = (!!run && i < run.seg) || done?.kind === 'done';
+    const fill = isCur ? now : spent ? '#5d646b' : '#f2f4f5';
     const x = left + i * cw;
     for (let r = 0; r < lv; r++) {
       const y = top + ch - (r + 1) * rh;
       out += `<rect x="${x + cw*.12}" y="${y + Math.min(rh*.12, 1.5)}" width="${cw*.76}" height="${Math.max(1, rh - Math.min(rh*.24, 3))}" rx="1.5" fill="${fill}"/>`;
     }
-    if (cw >= 16) out += `<text x="${x + cw/2}" y="${top + ch - lv*rh - 5}" fill="${cur ? now : '#98a1a9'}" font-size="11" text-anchor="middle">${lv}</text>`;
+    if (cw >= 16) out += `<text x="${x + cw/2}" y="${top + ch - lv*rh - 5}" fill="${isCur ? now : '#98a1a9'}" font-size="11" text-anchor="middle">${lv}</text>`;
   });
   if (run) {
     const x = left + (run.seg + 1 - run.segLeft / segSecs()) * cw;
     out += `<line x1="${x}" x2="${x}" y1="${top}" y2="${top + ch}" stroke="${now}" stroke-width="2"/>`;
   }
   svg.innerHTML = out;
-  svg.dataset.left = left; svg.dataset.cw = cw;
+  gLeft = left; gCw = cw;
 }
-const ro = new ResizeObserver(draw); ro.observe(svg);
+const ro = new ResizeObserver(() => draw()); ro.observe(svg);
 
 svg.addEventListener('click', (e) => {
   if (run) return;
   const r = svg.getBoundingClientRect();
-  const i = Math.floor((e.clientX - r.left - +svg.dataset.left) / +svg.dataset.cw);
+  const i = Math.floor((e.clientX - r.left - gLeft) / gCw);
   if (i < 0 || i >= NSEG) return;
   const s = segSecs();
-  $('peek').textContent = `Segment ${i + 1}: level ${lvlFor(P[sel][i])}, ${mmss(i * s)}–${mmss((i + 1) * s)}`;
+  setText('peek', `Segment ${i + 1}: level ${lvlFor(P[sel][i])}, ${mmss(i * s)}–${mmss((i + 1) * s)}`);
 });
 
 // ---- Workout ----
-// run = { prog, seg, segS, segLeft, paused, why: 'user' | 'bike', n, rec }
 function controls() {
-  const s = $('start'), k = $('skip'), st = $('stage'), last = run && run.seg === NSEG - 1;
+  const s = $btn('start'), k = $btn('skip'), st = $('stage'), last = !!run && run.seg === NSEG - 1;
   if (!s.dataset.armed) s.textContent = !run ? 'Start' : run.paused ? 'Resume' : 'Pause';
   s.classList.toggle('sec', !!run && !run.paused);           // Pause is secondary; Start and Resume are "go"
   s.disabled = !deviceId && !(run && !run.paused);           // can always pause, needs the bike to go
-  k.disabled = $('stop').disabled = !run;
+  k.disabled = $btn('stop').disabled = !run;
   if (!k.dataset.armed) {
     k.innerHTML = last ? 'Finish' : 'Next<span class="wide"> segment</span>';
     k.setAttribute('aria-label', last ? 'Finish ride' : 'Next segment');
   }
-  if (!$('stop').dataset.armed) { $('stop').textContent = 'Stop'; $('stop').setAttribute('aria-label', 'Stop ride'); }
+  if (!$('stop').dataset.armed) { setText('stop', 'Stop'); $('stop').setAttribute('aria-label', 'Stop ride'); }
   const c = $('connect');
   if (!c.dataset.armed) c.textContent = bikeWanted ? 'Disconnect bike' : 'Connect bike';
   c.classList.toggle('sec', bikeWanted);                     // once connected, Disconnect must not be the loudest button
   st.classList.toggle('running', !!run);
   st.classList.toggle('paused', !!run?.paused);
   st.classList.toggle('done', !run && !!done);
-  for (const id of ['dur']) $(id).disabled = !!run;
-  for (const b of $('grid').children) b.disabled = !!run;
-  $('tset').disabled = !deviceId || !!run;                  // a test level would override the program mid-ride
+  $field('dur').disabled = !!run;
+  for (const b of progKeys()) b.disabled = !!run;
+  $btn('tset').disabled = !deviceId || !!run;                // a test level would override the program mid-ride
   if (deviceId && cur && Date.now() - cur.at > 3000 && !stale) clearReadouts();
   const rec = !!run && !run.paused && !!deviceId && !stale;
   $('recstat').innerHTML = !run || run.paused ? '' : rec ? ' · <span class="recdot">●</span> Rec' : ' · no bike data';
-  $('tlabel').textContent = done && !run ? 'Ridden' : 'Time left';
-  if (!run) $('tleft').textContent = done ? done.ridden : mmss(segSecs() * NSEG);
-  if (!run && !s.dataset.armed) $('seginfo').textContent = done ? done.msg : deviceId ? 'Ready' : 'Connect the bike to start';
-  if (!run) { $('nextinfo').textContent = ''; $('nextinfo').classList.remove('soon'); }
+  setText('tlabel', done && !run ? 'Ridden' : 'Time left');
+  if (!run) setText('tleft', done ? done.ridden : mmss(segSecs() * NSEG));
+  if (!run && !s.dataset.armed) setText('seginfo', done ? done.msg : deviceId ? 'Ready' : 'Connect the bike to start');
+  if (!run) { setText('nextinfo', ''); $('nextinfo').classList.remove('soon'); }
   showRide();
 }
 // One accidental tap must not end anything: the first tap arms the key for 3 s, the second acts.
-function armed(btn, label, act, note) {
+function armed(btn: HTMLElement, label: string, act: () => void, note?: string) {
   if (btn.dataset.armed) { disarm(btn); act(); return; }
   btn.dataset.restore = btn.getAttribute('aria-label') || '';
   btn.textContent = label; btn.setAttribute('aria-label', label + ', tap again within 3 seconds');
   btn.classList.add('armed');
-  if (note) $('seginfo').textContent = note;
-  btn.dataset.armed = setTimeout(() => { disarm(btn); controls(); status(); }, 3000);
+  if (note) setText('seginfo', note);
+  btn.dataset.armed = String(window.setTimeout(() => { disarm(btn); controls(); status(); }, 3000));
 }
-function disarm(btn) {
-  clearTimeout(+btn.dataset.armed); delete btn.dataset.armed; btn.classList.remove('armed');
+function disarm(btn: HTMLElement) {
+  clearTimeout(Number(btn.dataset.armed)); delete btn.dataset.armed; btn.classList.remove('armed');
   if (btn.dataset.restore) btn.setAttribute('aria-label', btn.dataset.restore); else btn.removeAttribute('aria-label');
 }
 function status() {
@@ -351,16 +376,18 @@ function status() {
     const nl = lvlFor(P[run.prog][run.seg + 1]);
     if (nl !== level) { next = `Next L${nl} in ${mmss(run.segLeft)}`; soon = run.segLeft <= 10; }
   }
-  if ($('seginfo').textContent !== seg && !$('start').dataset.armed) $('seginfo').textContent = seg;
+  if ($('seginfo').textContent !== seg && !$('start').dataset.armed) setText('seginfo', seg);
   n.textContent = next; n.classList.toggle('soon', soon);
 }
+let chgTimer: number | undefined;
 function apply() {
+  if (!run) return;
   const prev = level;
   level = lvlFor(P[run.prog][run.seg]);
-  $('tlev').textContent = level;
+  setText('tlev', level);
   if (prev !== level) {                       // flag the resistance change on the Target tile for 3 s
-    const t = $('tlev').parentElement; t.classList.add('chg');
-    clearTimeout(apply.t); apply.t = setTimeout(() => t.classList.remove('chg'), 3000);
+    const t = tile('tlev'); t.classList.add('chg');
+    clearTimeout(chgTimer); chgTimer = window.setTimeout(() => t.classList.remove('chg'), 3000);
     if (prev >= 0 && !run.paused) navigator.vibrate?.(200);
   }
   misSince = 0;
@@ -369,7 +396,7 @@ function apply() {
 }
 function tick() {
   if (!run || run.paused) return;
-  record();
+  record(run.rec);
   run.segLeft -= 1;
   if (run.segLeft <= 0) {
     run.seg++;
@@ -377,53 +404,55 @@ function tick() {
     run.segLeft = run.segS; apply(); saveRun();
   }
   if (++run.n % 15 === 0) saveRun();
-  $('tleft').textContent = mmss((NSEG - 1 - run.seg) * run.segS + run.segLeft);
+  setText('tleft', mmss((NSEG - 1 - run.seg) * run.segS + run.segLeft));
   status(); controls(); draw();
 }
-function setPaused(p, why) {
+function setPaused(p: boolean, why: Run['why'] = null) {
   if (!run || run.paused === p) return;
   run.paused = p; run.why = p ? why : null;
   run.rec.events.push([Date.now(), p ? 'stopAll' : 'start']);
   saveRun(); status(); controls(); draw();
 }
-async function keepAwake(on) {
+async function keepAwake(on: boolean) {
   try {
     if (on && 'wakeLock' in navigator) wake = await navigator.wakeLock.request('screen');
     else if (!on && wake) { await wake.release(); wake = null; }
   } catch {}
 }
-function pickProgram(p) {
+function pickProgram(p: Program) {
   sel = p; store.set('prog', sel); done = null;
-  for (const x of $('grid').children) x.setAttribute('aria-pressed', x.dataset.p === sel);
-  $('peek').textContent = 'Tap a bar to see its level and time.';
+  for (const x of progKeys()) x.setAttribute('aria-pressed', String(progOf(x) === sel));
+  setText('peek', 'Tap a bar to see its level and time.');
   controls(); draw();
 }
-function go(r) {                              // start or resume a run
-  done = null; run = r; sel = r.prog; r.rec.prog ??= r.prog;
-  for (const x of $('grid').children) x.setAttribute('aria-pressed', x.dataset.p === sel);
+function go(r: Run) {                         // start or resume a run
+  done = null; run = r; sel = r.prog;
+  for (const x of progKeys()) x.setAttribute('aria-pressed', String(progOf(x) === sel));
   level = -1; apply();
-  $('tleft').textContent = mmss((NSEG - 1 - run.seg) * run.segS + run.segLeft);
-  clearInterval(timer); timer = setInterval(tick, 1000);
+  setText('tleft', mmss((NSEG - 1 - r.seg) * r.segS + r.segLeft));
+  clearInterval(timer); timer = window.setInterval(tick, 1000);
   saveRun(); keepAwake(true); controls(); draw();
 }
-function finish(kind) {
-  const rec = run.rec, kept = saveRide(rec), ridden = mmss(rec.samples.length);
+function finish(kind: Done['kind']) {
+  if (!run) return;
+  const { rec, prog } = run, kept = saveRide(rec, prog), ridden = mmss(rec.samples.length);
   clearInterval(timer); run = null; saveRun();
-  done = { prog: rec.prog, ridden, kept, kind };
-  level = range()[0]; $('tlev').textContent = level;
-  done.msg = !kept ? `${kind === 'done' ? 'Finished' : 'Stopped'} · under a minute, not saved`
-    : kind === 'done' ? `${rec.prog} complete` : 'Stopped · ride saved';
-  $('seginfo').textContent = done.msg;
+  const msg = !kept ? `${kind === 'done' ? 'Finished' : 'Stopped'} · under a minute, not saved`
+    : kind === 'done' ? `${prog} complete` : 'Stopped · ride saved';
+  done = { prog, ridden, kept, kind, msg };
+  level = range()[0]; setText('tlev', level);
+  setText('seginfo', msg);
   for (const id of ['skip', 'stop', 'connect']) { const b = $(id); if (b.dataset.armed) disarm(b); }
   keepAwake(false); controls(); draw();
   if (kept) $('ride').scrollIntoView({ block: 'nearest' });
 }
 function startNew() {
-  go({ prog: sel, seg: 0, segS: (+$('dur').value * 60) / NSEG, segLeft: (+$('dur').value * 60) / NSEG, paused: false, why: null, n: 0, rec: newRec() });
+  const segS = (+$field('dur').value * 60) / NSEG;
+  go({ prog: sel, seg: 0, segS, segLeft: segS, paused: false, why: null, n: 0, rec: newRec() });
 }
-$('start').onclick = () => {
+$btn('start').onclick = () => {
   if (run) { setPaused(!run.paused, 'user'); return; }
-  const last = loadRide(), lose = [];
+  const last = loadRide(), lose: string[] = [];
   if (pending) lose.push('the unfinished ride will be discarded');
   if (last && !last.saved) lose.push('the unsaved last ride will be replaced');
   if (!lose.length || $('start').dataset.armed) {
@@ -433,37 +462,39 @@ $('start').onclick = () => {
   }
   armed($('start'), narrow() ? 'Confirm' : 'Confirm start', () => {}, 'Start? ' + lose.join(' and ') + '.');
 };
-$('skip').onclick = () => {
+$btn('skip').onclick = () => {
   if (!run) return;
   const sh = narrow();
   if (run.seg === NSEG - 1) armed($('skip'), sh ? 'Confirm' : 'Confirm finish', () => finish('done'));
   else armed($('skip'), sh ? 'Confirm' : 'Confirm next', () => { if (run) { run.segLeft = 0.001; tick(); } });
 };
-$('stop').onclick = () => { if (run) armed($('stop'), narrow() ? 'Confirm' : 'Confirm stop', () => finish('stopped')); };
-$('connect').onclick = connect;
-$('tset').onclick = () => { if (run) return; level = clampLvl($('tl').value); $('tlev').textContent = level; log('level → ' + level); };
+$btn('stop').onclick = () => { if (run) armed($('stop'), narrow() ? 'Confirm' : 'Confirm stop', () => finish('stopped')); };
+$btn('connect').onclick = connect;
+$btn('tset').onclick = () => { if (run) return; level = clampLvl($field('tl').value); setText('tlev', level); log('level → ' + level); };
 
 $('grid').onclick = (e) => {
-  const b = e.target.closest('.prog');
+  const b = (e.target as Element).closest<HTMLElement>('.prog');
   if (!b || run) return;
-  pickProgram(b.dataset.p);
+  pickProgram(progOf(b));
 };
 // Level range: preview while typing before a ride; validated and applied on commit (never mid-keystroke during a ride)
 function commitLevels() {
-  const lo = clampLvl($('lo').value); let hi = clampLvl($('hi').value), note = '';
-  if (String(lo) !== $('lo').value || String(hi) !== $('hi').value) note = 'Levels go from 0 to 23.';
+  const loF = $field('lo'), hiF = $field('hi');
+  const lo = clampLvl(loF.value); let hi = clampLvl(hiF.value), note = '';
+  if (String(lo) !== loF.value || String(hi) !== hiF.value) note = 'Levels go from 0 to 23.';
   if (hi < lo) { hi = lo; note = 'Hardest raised to match Easiest.'; }
-  $('lo').value = lo; $('hi').value = hi; $('setmsg').textContent = note;
+  loF.value = String(lo); hiF.value = String(hi); setText('setmsg', note);
   store.set('lo', lo); store.set('hi', hi);
   done = null;
   if (run) apply(); else controls();
   draw();
 }
 for (const id of ['lo', 'hi']) {
-  $(id).addEventListener('input', () => { if (!run && $(id).value !== '') { store.set(id, $(id).value); done = null; controls(); draw(); } });
-  $(id).addEventListener('change', commitLevels);
+  const f = $field(id);
+  f.addEventListener('input', () => { if (!run && f.value !== '') { store.set(id, f.value); done = null; controls(); draw(); } });
+  f.addEventListener('change', commitLevels);
 }
-$('dur').addEventListener('input', () => { store.set('dur', $('dur').value); done = null; controls(); draw(); });
+$field('dur').addEventListener('input', () => { store.set('dur', $field('dur').value); done = null; controls(); draw(); });
 document.addEventListener('visibilitychange', () => {
   if (!run) return;
   if (document.visibilityState === 'visible') keepAwake(true); else saveRun();
@@ -471,17 +502,17 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('pagehide', () => saveRun());
 // Keyboard / Bluetooth remote: Space = start/pause/resume, N = next, Esc = stop (each still needs its confirm tap)
 document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA|BUTTON|SUMMARY)$/.test(e.target.tagName)) return;
-  const b = e.key === ' ' ? $('start') : e.key === 'n' || e.key === 'N' ? $('skip') : e.key === 'Escape' ? $('stop') : null;
+  if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA|BUTTON|SUMMARY)$/.test((e.target as Element).tagName)) return;
+  const b = e.key === ' ' ? $btn('start') : e.key === 'n' || e.key === 'N' ? $btn('skip') : e.key === 'Escape' ? $btn('stop') : null;
   if (b && !b.disabled) { e.preventDefault(); b.click(); }
 });
 
 // ---- Ride recording ----
-const lastOf = (a) => a[a.length - 1];
-const newRec = () => ({ start: Date.now(), prog: sel, samples: [], events: [], d: 0, kcal0: null, kcal: 0 });
+const lastOf = <T>(a: T[]) => a[a.length - 1];
+const newRec = (): Rec => ({ start: Date.now(), samples: [], events: [], d: 0, kcal0: null, kcal: 0 });
 
-function record() {
-  const r = run.rec, now = Date.now(), last = lastOf(r.samples);
+function record(r: Rec) {
+  const now = Date.now(), last = lastOf(r.samples);
   // Seconds without a fresh packet (Bluetooth dropped) are left out, not filled with zeros.
   if (!deviceId || !cur || now - cur.at > 3000 || (last && now - last[0] < 900)) return;
   r.d += cur.s / 3.6;                      // the bike sends no distance: add up speed each second
@@ -490,55 +521,60 @@ function record() {
   r.samples.push([now, cur.p, cur.c, cur.s, cur.h, Math.round(r.d * 10) / 10]);
 }
 
-let lastRide;
+// localStorage is outside the app's control: anything unreadable counts as nothing saved.
+function readJson<T>(key: string): T | null {
+  try { return JSON.parse(localStorage.getItem(key) ?? 'null') as T | null; } catch { return null; }
+}
+let lastRide: LastRide | null | undefined;
 function loadRide() {
-  if (lastRide === undefined) { try { lastRide = JSON.parse(localStorage.getItem('esx500.ride')); } catch { lastRide = null; } }
+  if (lastRide === undefined) lastRide = readJson<LastRide>('esx500.ride');
   return lastRide;
 }
-function putRide(r) {
+function putRide(r: LastRide) {
   lastRide = r;
-  try { localStorage.setItem('esx500.ride', JSON.stringify(r)); } catch (e) { log('could not store the ride: ' + (e.message || e)); }
+  try { localStorage.setItem('esx500.ride', JSON.stringify(r)); } catch (e) { log('could not store the ride: ' + errMsg(e)); }
   showRide();
 }
-function saveRide(rec) {
+function saveRide(rec: Rec, prog: Program) {
   if (rec.samples.length < 60) { log('ride under 60 s, not kept'); return false; }
-  putRide({ start: rec.start, prog: rec.prog, kcal: rec.kcal, samples: rec.samples, events: rec.events,
-    name: `ESX 500 · ${rec.prog} · ${Math.round(rec.samples.length / 60)} min`, saved: false });
+  putRide({ start: rec.start, prog, kcal: rec.kcal, samples: rec.samples, events: rec.events,
+    name: `ESX 500 · ${prog} · ${Math.round(rec.samples.length / 60)} min`, saved: false });
   rideMsg('');
   return true;
 }
-const rideMsg = (t) => { $('ridemsg').textContent = t; };
+const rideMsg = (t: string) => setText('ridemsg', t);
 function showRide() {
   const r = loadRide();
   $('ride').hidden = !r || !!run;             // the last ride stays out of the way during a new one
   if (!r || run) return;
-  const n = r.samples.length, avg = (i) => Math.round(r.samples.reduce((a, s) => a + s[i], 0) / n);
+  const n = r.samples.length, avg = (i: number) => Math.round(r.samples.reduce((a, s) => a + s[i], 0) / n);
   const hr = r.samples.filter((s) => s[4]), ahr = hr.length ? Math.round(hr.reduce((a, s) => a + s[4], 0) / hr.length) : 0;
-  const prog = r.prog || (r.name.match(/P\d+/) || [sel])[0];
-  $('ridename').textContent = r.name;
-  $('ridesum').textContent = [
+  const named = r.name.match(/P\d+/)?.[0];
+  const prog = r.prog ?? (isProgram(named) ? named : sel);
+  setText('ridename', r.name);
+  setText('ridesum', [
     new Date(r.start).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
     mmss(n) + ' moving', (lastOf(r.samples)[5] / 1000).toFixed(2) + ' km', 'avg ' + avg(1) + ' W',
     ahr ? 'avg ' + ahr + ' bpm' : '', r.kcal ? r.kcal + ' kcal' : '',
-  ].filter(Boolean).join(' · ');
-  $('ridesaved').textContent = r.saved
+  ].filter(Boolean).join(' · '));
+  setText('ridesaved', r.saved
     ? 'FIT saved ✓ Import it at connect.garmin.com (syncs to Strava if linked) or strava.com/upload/select.'
-    : 'Not saved yet. Save the FIT file to put this ride on Garmin Connect or Strava.';
-  $('savefit').textContent = r.saved ? 'Share again' : 'Save / share FIT';
-  $('savefit').classList.toggle('sec', !!r.saved);
-  $('again').textContent = `Ride ${prog} again`;
+    : 'Not saved yet. Save the FIT file to put this ride on Garmin Connect or Strava.');
+  setText('savefit', r.saved ? 'Share again' : 'Save / share FIT');
+  $('savefit').classList.toggle('sec', r.saved);
+  setText('again', `Ride ${prog} again`);
   $('again').dataset.p = prog;
 }
 
-$('savefit').onclick = async () => {
+$btn('savefit').onclick = async () => {
   const r = loadRide(); if (!r) return;
   const name = 'esx500-' + new Date(r.start).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.fit';
   try {
-    const file = new File([buildFit(r)], name, { type: 'application/octet-stream' });
+    const file = new File([buildFit(r) as BlobPart], name, { type: 'application/octet-stream' });
     let shared = false;
     if (navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], title: r.name }); shared = true; }
-      catch (e) { if (e.name === 'AbortError') throw e; }   // other share errors: fall back to a download
+      catch (e) { if (isAbort(e)) throw e; }   // other share errors: fall back to a download
     }
     if (!shared) {
       const a = document.createElement('a');
@@ -547,64 +583,66 @@ $('savefit').onclick = async () => {
     }
     r.saved = true; putRide(r); rideMsg('');
   } catch (e) {
-    if (e.name === 'AbortError') return;
-    log('save failed: ' + (e.message || e));
+    if (isAbort(e)) return;
+    log('save failed: ' + errMsg(e));
     rideMsg('Couldn\'t save the file. Try again; if it keeps failing, the Bluetooth log at the bottom has the details.');
   }
 };
-$('again').onclick = () => {
+$btn('again').onclick = () => {
   if (run) return;
-  pickProgram($('again').dataset.p);
+  pickProgram(progOf($('again')));
   scrollTo({ top: 0 });
 };
 
 // ---- Unfinished ride: saved every 15 s so a reload, crash or closed tab doesn't lose it ----
 function saveRun() {
   try {
-    if (run) localStorage.setItem('esx500.run', JSON.stringify({ ...run, savedAt: Date.now() }));
+    if (run) localStorage.setItem('esx500.run', JSON.stringify({ ...run, savedAt: Date.now() } satisfies SavedRun));
     else localStorage.removeItem('esx500.run');
-  } catch (e) { log('could not store the ride in progress: ' + (e.message || e)); }
+  } catch (e) { log('could not store the ride in progress: ' + errMsg(e)); }
 }
-let pending = null;
-try { pending = JSON.parse(localStorage.getItem('esx500.run')); } catch {}
+let pending = readJson<SavedRun>('esx500.run');
+if (pending && !isProgram(pending.prog)) pending = null;   // unreadable or from an unknown version
 function showResume() {
   $('resume').hidden = !pending;
   if (!pending) return;
   const left = (NSEG - 1 - pending.seg) * pending.segS + pending.segLeft;
-  $('resumesum').textContent = `${pending.prog}, segment ${pending.seg + 1} of ${NSEG}, ${mmss(left)} left, ` +
-    `${mmss(pending.rec.samples.length)} recorded.`;
-  $('resumego').disabled = !deviceId;
+  setText('resumesum', `${pending.prog}, segment ${pending.seg + 1} of ${NSEG}, ${mmss(left)} left, ` +
+    `${mmss(pending.rec.samples.length)} recorded.`);
+  $btn('resumego').disabled = !deviceId;
   if (!$('resumego').dataset.armed && !$('resumesave').dataset.armed && !$('resumedrop').dataset.armed)
-    $('resumehint').textContent = deviceId ? '' : 'Connect the bike to resume.';
+    setText('resumehint', deviceId ? '' : 'Connect the bike to resume.');
 }
 // Resuming or ending the unfinished ride will replace an unsaved last ride: say so and ask for a second tap.
-function guardLast(btn, label, act) {
+function guardLast(btn: HTMLElement, label: string, act: () => void) {
   const last = loadRide();
   if (last && !last.saved && !btn.dataset.armed) {
-    $('resumehint').textContent = 'Your last ride isn\'t saved as a FIT file yet and will be replaced.';
+    setText('resumehint', 'Your last ride isn\'t saved as a FIT file yet and will be replaced.');
     armed(btn, label, act); return;
   }
   if (btn.dataset.armed) disarm(btn);
   act();
 }
-$('resumego').onclick = () => guardLast($('resumego'), 'Confirm resume', () => {
-  const r = pending; pending = null; showResume();
+$btn('resumego').onclick = () => guardLast($('resumego'), 'Confirm resume', () => {
+  const r = pending; if (!r) return;
+  pending = null; showResume();
   // the time the app was closed counts as a pause in the file
   if (!r.paused) r.rec.events.push([r.savedAt, 'stopAll']);
   r.rec.events.push([Date.now(), 'start']);
   r.paused = false; r.why = null;
-  go(r);
+  const { savedAt, ...runOnly } = r;
+  go(runOnly);
 });
-$('resumesave').onclick = () => guardLast($('resumesave'), 'Confirm end', () => {
-  pending.rec.prog ??= pending.prog;   // runs saved before rec.prog existed
-  const kept = saveRide(pending.rec);
-  done = { prog: pending.prog, ridden: mmss(pending.rec.samples.length), kept, kind: 'stopped',
+$btn('resumesave').onclick = () => guardLast($('resumesave'), 'Confirm end', () => {
+  const r = pending; if (!r) return;
+  const kept = saveRide(r.rec, r.prog);
+  done = { prog: r.prog, ridden: mmss(r.rec.samples.length), kept, kind: 'stopped',
     msg: kept ? 'Stopped · ride saved' : 'Stopped · under a minute, not saved' };
   pending = null; saveRun(); showResume();
   controls(); draw();
   if (kept) $('ride').scrollIntoView({ block: 'nearest' });
 });
-$('resumedrop').onclick = () => armed($('resumedrop'), 'Confirm discard', () => {
+$btn('resumedrop').onclick = () => armed($('resumedrop'), 'Confirm discard', () => {
   pending = null; saveRun(); showResume();
 });
 showResume();

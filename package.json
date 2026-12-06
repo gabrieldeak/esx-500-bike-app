@@ -3,11 +3,12 @@
   "version": "1.0.0",
   "description": "P1–P12 programs for the Sportstech ESX 500",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --format=iife --target=es2020,safari15 --minify --outfile=www/app.js",
+    "build": "tsc && esbuild src/main.ts --bundle --format=iife --target=es2020,safari15 --minify --outfile=www/app.js",
     "ios:setup": "bash scripts/setup-ios.sh",
     "ios:update": "npm run build && npx cap sync ios && npx cap open ios",
     "serve": "npx --yes http-server www -p 8080 -c-1",
-    "test": "node --test"
+    "test": "tsc && node --test",
+    "typecheck": "tsc"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "^8.4.0",
@@ -18,7 +19,9 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
-    "esbuild": "^0.28.2"
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
   },
   "private": true,
   "type": "module"

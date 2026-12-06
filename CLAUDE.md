@@ -6,8 +6,8 @@ and develops on a Mac with Xcode and Android Studio.
 
 ## Stack
 
-- Plain JS, no framework. `src/main.js` (+ `src/fit.js`) is bundled by esbuild into `www/app.js` (`npm run build`).
-  `npm test` runs `node --test` (FIT round-trip in `test/fit.test.js`).
+- TypeScript (strict), no framework. `src/main.ts` (+ `src/fit.ts`) is type-checked by `tsc` and bundled by esbuild into `www/app.js` (`npm run build`).
+  `npm test` runs `tsc` then `node --test` (FIT round-trip in `test/fit.test.ts`; Node strips the types itself). CI runs both.
 - Bluetooth: `@capacitor-community/bluetooth-le` (`BleClient`). Native inside Capacitor, Web Bluetooth in browsers.
 - Capacitor 8 provides the iPad app. The owner has no paid Apple developer account, so it is signed with
   a free Personal Team and the build expires every 7 days.
@@ -25,7 +25,7 @@ the target level (0..23).
 
 - Done and tested on the real bike (as a single HTML page): connect, set level, programs P1–P12,
   graph in real levels, readouts.
-- The program shapes in `P` in `src/main.js` were copied by eye from the console's printed icons (16 segments, intensity 1..8).
+- The program shapes in `P` in `src/main.ts` were copied by eye from the console's printed icons (16 segments, intensity 1..8).
   The intensity is mapped linearly onto the Easiest..Hardest range.
 - The bike's real top level isn't confirmed yet. The owner tests it with "Test a level".
 
@@ -44,7 +44,7 @@ individuals. Owner steps: `docs/activity-sync.md`. The FIT SDK grows `www/app.js
 - **Recording:** starts on Start for a P1–P12 program and ends on Finish/Stop. One sample per second: power,
   cadence, speed, HR (left out when 0), distance (speed added up each second; the bike sends no distance).
   Pauses are FIT timer stop/start events. Seconds without fresh bike data are left out. Rides under 60 s are dropped.
-- **File:** FIT only, cycling / indoor_cycling, `src/fit.js` with `@garmin/fitsdk`, round-trip tested by `npm test`.
+- **File:** FIT only, cycling / indoor_cycling, `src/fit.ts` with `@garmin/fitsdk`, round-trip tested by `npm test`.
 - **Storage:** the last finished ride (`esx500.ride`) until it is saved as FIT; a new ride over an unsaved one asks
   first. The ride in progress (`esx500.run`) is saved every 15 s, on pause, on segment change and on page hide; on
   load the app offers Resume ride / End ride here / Discard. Closed time counts as a pause in the file.

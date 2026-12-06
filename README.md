@@ -13,9 +13,9 @@ The bike protocol (service `FFF0`, writes to `FFF2`, data on `FFF1`) comes from 
 
 | Path | What it is |
 |---|---|
-| `src/main.js` | All app logic (programs, Bluetooth, timer, graph, ride recording, FIT export). Edit this one. |
-| `src/fit.js` | Builds the FIT activity file. Tested by `npm test`. |
-| `www/` | The built web app. `www/app.js` is generated from `src/main.js`; don't edit it by hand. |
+| `src/main.ts` | All app logic (programs, Bluetooth, timer, graph, ride recording, FIT export). Edit this one. |
+| `src/fit.ts` | Builds the FIT activity file. Tested by `npm test`. |
+| `www/` | The built web app. `www/app.js` is generated from `src/main.ts`; don't edit it by hand. |
 | `scripts/setup-ios.sh` | One-time iPad project setup. |
 | `assets/icon-only.png` | App icon source. |
 | `docs/protocol.md` | Bike Bluetooth protocol notes. |
@@ -26,7 +26,7 @@ The bike protocol (service `FFF0`, writes to `FFF2`, data on `FFF1`) comes from 
 
 ```
 npm install       # first time only
-npm run build     # src/main.js → www/app.js (git-ignored; CI builds it for Pages)
+npm run build     # type-check, then src/main.ts → www/app.js (git-ignored; CI builds it for Pages)
 npm run serve     # http://localhost:8080
 ```
 
@@ -38,7 +38,7 @@ Web Bluetooth needs HTTPS. GitHub Pages is free and deploys automatically:
 
 1. Push this repo to GitHub (it must be public for free Pages).
 2. In the repo's Settings → Pages, set Source to **GitHub Actions** (one time only).
-   From then on, every push to `main` runs `.github/workflows/pages.yml`, which builds `src/main.js` and publishes `www/`.
+   From then on, every push to `main` runs `.github/workflows/pages.yml`, which type-checks, tests and builds `src/main.ts` and publishes `www/`.
 3. On the Android phone, open `https://<your-username>.github.io/<repo-name>/` in Chrome.
 4. Open the ⋮ menu and choose **Add to Home screen** (or **Install app**).
 
