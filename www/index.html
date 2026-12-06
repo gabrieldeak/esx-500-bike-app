@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>ESX 500 Programs</title>
+<style>
+/* VOICE: gym console, direct. IDEA: the bike's own P1–P12 panel brought back. PICTURE: lit dot-matrix profile in real levels with a moving cursor. COLOUR: console black, LED white, Sportstech red. TYPE: system sans, tabular numbers. LAYOUT: connect bar, profile + readouts, program grid, settings. */
+:root{color-scheme:light dark;--bg:light-dark(#e9ecef,#121417);--panel:light-dark(#fff,#1d2125);--ink:light-dark(#111,#eef1f3);--mute:light-dark(#5a6168,#98a1a9);--red:#e1251b;--dim:light-dark(#cfd4d9,#30363c);--ok:light-dark(#0a7a3d,#4fd48a)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+main{max-width:1000px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-size:28px;line-height:1.1;margin:0}h2{font-size:18px;margin:0 0 10px}
+.mute{color:var(--mute)}.card{background:var(--panel);border-radius:12px;padding:16px;margin:14px 0}
+button,select,input{font:600 16px system-ui,-apple-system,sans-serif;min-height:44px;border-radius:8px}
+button{padding:0 18px;border:0;background:var(--red);color:#fff;cursor:pointer}
+button.sec{background:transparent;color:var(--ink);border:2px solid var(--dim)}
+button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+select,input{background:var(--bg);color:var(--ink);border:2px solid var(--dim);padding:0 10px}
+label{display:inline-flex;gap:8px;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--dim);margin-right:6px}.dot.on{background:var(--ok)}
+#conn{font-size:15px}
+</style>
+<div class="top">
+  <div><h1>ESX 500 Programs</h1><p class="mute" style="margin:4px 0 0">P1–P12 for the Sportstech ESX 500, over Bluetooth.</p></div>
+  <div class="row"><span id="conn" class="mute"><span class="dot"></span>Not connected</span><button id="connect">Connect bike</button></div>
+</div>
+
+<style>
+.stage{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}
+@media(max-width:720px){.stage{grid-template-columns:1fr}}
+.screen{background:#0b0c0d;border-radius:10px;padding:14px;color:#f2f4f5}
+.screen .fig{position:relative;height:clamp(200px,32vh,300px)}.fig svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
+.stat{background:var(--bg);border-radius:8px;padding:8px 10px}.stat b{display:block;font-size:clamp(22px,4vw,30px);line-height:1.15}
+.stat span{font-size:13px;color:var(--mute)}
+.big{grid-column:1/-1}.big b{font-size:clamp(30px,6vw,44px);color:var(--red)}
+#peek{min-height:22px;font-size:14px;color:#98a1a9;margin-top:6px}
+</style>
+<div class="card stage">
+  <div>
+    <div class="screen">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px"><b id="pname" style="font-size:20px">P4</b><span id="seginfo" style="color:#98a1a9">Ready</span></div>
+      <div class="fig"><svg id="prof" role="img" aria-label="Program profile in resistance levels"></svg></div>
+      <div id="peek">Tap a bar to see its level and time.</div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="start" disabled>Start</button>
+      <button id="pause" class="sec" disabled>Pause</button>
+      <button id="skip" class="sec" disabled>Next segment</button>
+      <button id="stop" class="sec" disabled>Stop</button>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat big"><span>Time left</span><b id="tleft">--:--</b></div>
+    <div class="stat"><span>Target level</span><b id="tlev">–</b></div>
+    <div class="stat"><span>Bike level</span><b id="blev">–</b></div>
+    <div class="stat"><span>Cadence rpm</span><b id="cad">–</b></div>
+    <div class="stat"><span>Power W</span><b id="pow">–</b></div>
+    <div class="stat"><span>Speed km/h</span><b id="spd">–</b></div>
+    <div class="stat"><span>Heart rate</span><b id="hr">–</b></div>
+  </div>
+</div>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.prog{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-height:74px;padding:8px 10px;background:var(--bg);color:var(--ink);border:2px solid transparent;text-align:left}
+.prog[aria-pressed=true]{border-color:var(--red)}
+.prog svg{width:100%;height:34px}
+</style>
+<div class="card">
+  <h2>Choose a program</h2>
+  <div class="grid" id="grid"></div>
+  <p class="mute" style="font-size:14px;margin:10px 0 0">Shapes are copied by eye from the console's printed icons, so exact steps may differ slightly from the originals.</p>
+</div>
+
+<div class="card">
+  <h2>Settings</h2>
+  <div class="row">
+    <label>Workout length <select id="dur"><option value="10">10 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select></label>
+    <label>Easiest level <input id="lo" type="number" inputmode="numeric" min="0" max="23" style="width:80px"></label>
+    <label>Hardest level <input id="hi" type="number" inputmode="numeric" min="0" max="23" style="width:80px"></label>
+  </div>
+  <h2 style="margin-top:18px">Test a level</h2>
+  <p class="mute" style="margin-top:0">Pedal, set a level and check that the console and the "Bike level" readout follow it.</p>
+  <div class="row"><input id="tl" type="number" inputmode="numeric" min="0" max="23" value="3" style="width:80px"><button id="tset" class="sec" disabled>Set level</button></div>
+</div>
+
+<details class="card"><summary><b>Bluetooth log</b></summary><pre id="log" style="font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:260px;overflow:auto;margin:10px 0 0"></pre></details>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

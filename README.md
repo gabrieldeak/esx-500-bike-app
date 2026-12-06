@@ -1,0 +1,69 @@
+# ESX 500 Programs
+
+P1–P12 workout programs for the Sportstech ESX 500 (Bluetooth name `EW-BK-…`).
+One codebase runs as:
+
+- **Web app**: Chrome on Android (installable), or Bluefy on iPad.
+- **iPad app**: built with Capacitor and Xcode, using native Bluetooth.
+
+The bike protocol (service `FFF0`, writes to `FFF2`, data on `FFF1`) comes from the open-source
+[qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) Sportstech driver.
+
+## Folder layout
+
+| Path | What it is |
+|---|---|
+| `src/main.js` | All app logic (programs, Bluetooth, timer, graph). Edit this one. |
+| `www/` | The built web app. `www/app.js` is generated from `src/main.js`; don't edit it by hand. |
+| `scripts/setup-ios.sh` | One-time iPad project setup. |
+| `assets/icon-only.png` | App icon source. |
+
+After editing `src/main.js`, run `npm install` (first time only) and then `npm run build`.
+
+## Android: install the web app
+
+Web Bluetooth needs HTTPS. GitHub Pages is free:
+
+1. Create a public GitHub repo, e.g. `esx500`.
+2. Upload the **contents of `www/`** to it, so that `index.html` is at the top level.
+3. Go to the repo's Settings → Pages, set Source to "Deploy from a branch", choose `main` and `/ (root)`, then save.
+4. On the Android phone, open `https://<your-username>.github.io/esx500/` in Chrome.
+5. Open the ⋮ menu and choose **Add to Home screen** (or **Install app**).
+
+When you change files later, also bump `VERSION` in `www/sw.js` so phones pick up the update.
+
+To test on your Mac first: run `npm run serve`, then open `http://localhost:8080` in Chrome.
+
+## iPad: the Bluefy option (no Mac needed)
+
+Install **Bluefy – Web BLE Browser** from the App Store and open the same GitHub Pages URL in it.
+
+## iPad: native app (free Apple ID)
+
+You need Xcode (from the Mac App Store), Node.js, and the iPad plus a USB cable.
+
+```
+cd esx500-app
+npm run ios:setup
+```
+
+The script installs the packages, creates the Xcode project, adds the Bluetooth permission text,
+and opens Xcode. Then:
+
+1. Click **App** in the left sidebar, then the **Signing & Capabilities** tab.
+2. For **Team**, choose your Personal Team. If it isn't listed, add your Apple ID under Xcode → Settings → Accounts.
+3. If Xcode says the bundle identifier is taken, change `uk.home.esx500programs` to something unique.
+4. Plug in the iPad, select it at the top of the window, and press ▶.
+5. First time only, on the iPad: turn on Settings → Privacy & Security → Developer Mode (the iPad restarts).
+   Then trust your Apple ID under Settings → General → VPN & Device Management.
+
+**Every 7 days** the free signing expires. Plug the iPad in, run `npm run ios:update`, and press ▶ again.
+
+Keep the app on screen during a workout. iPadOS pauses apps in the background, which would stop the program timer.
+
+## Using it
+
+1. Tap **Connect bike**, then pick `EW-BK-…`. Close the e-Health app first, because the bike accepts only one connection.
+2. Use **Test a level** to find the range your bike accepts, then set **Easiest** and **Hardest level**.
+3. Pick a program and a length, then tap **Start**. The graph shows the actual levels.
+   Tap a bar to see its level and time.

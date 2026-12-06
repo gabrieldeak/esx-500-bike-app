@@ -1,0 +1,16 @@
+{
+  "appId": "uk.home.esx500programs",
+  "appName": "ESX 500",
+  "webDir": "www",
+  "ios": { "contentInset": "never" },
+  "plugins": {
+    "BluetoothLe": {
+      "displayStrings": {
+        "scanning": "Looking for your bike…",
+        "cancel": "Cancel",
+        "availableDevices": "Bikes nearby",
+        "noDeviceFound": "No bike found — is it switched on?"
+      }
+    }
+  }
+}

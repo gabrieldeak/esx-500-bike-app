@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESX 500 Bluetooth probe</title>
+<style>
+/* VOICE: plain bench tool. IDEA: a diagnostic readout. PICTURE: the verdict panel. COLOUR: steel panel, black, alarm red. TYPE: system sans + mono for packets. LAYOUT: one column. */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#21262b);--ink:light-dark(#111,#eef1f3);--mute:light-dark(#555c63,#9aa3ab);--red:#e8251a;--ok:light-dark(#0a7a3d,#4fd48a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:32px;line-height:1.1;margin:0 0 6px}
+p{margin:0 0 12px}.mute{color:var(--mute)}
+.card{background:var(--panel);border-radius:10px;padding:18px;margin:16px 0}
+button{font:600 16px system-ui;min-height:44px;padding:0 20px;border-radius:8px;border:0;background:var(--red);color:#fff;cursor:pointer}
+button.sec{background:transparent;color:var(--ink);border:2px solid var(--mute)}
+button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#verdict{font-size:22px;font-weight:700}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+.big div{background:var(--bg);border-radius:8px;padding:10px}.big b{display:block;font-size:26px}
+pre{background:var(--bg);border-radius:8px;padding:12px;overflow:auto;max-height:420px;font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;margin:0}
+.ok{color:var(--ok)}.bad{color:var(--red)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>ESX 500 Bluetooth probe</h1>
+<p class="mute">Reads what the bike offers over Bluetooth. It only reads and listens; it never sends commands to the bike.</p>
+
+<div class="card">
+  <p><b>Before you start:</b> close the e-Health app (or turn the phone's Bluetooth off) so it isn't holding the connection. Use Chrome or Edge on a Mac, Windows PC or Android phone. Safari and iPhone don't support this.</p>
+  <div class="row">
+    <button id="go">Connect to bike</button>
+    <button id="copy" class="sec" disabled>Copy report</button>
+    <button id="stop" class="sec" disabled>Disconnect</button>
+  </div>
+  <p id="status" class="mute" style="margin-top:12px">Not connected.</p>
+</div>
+
+<div class="card">
+  <div id="verdict" class="mute">Waiting for a connection</div>
+  <p id="why" class="mute" style="margin-top:6px"></p>
+  <div class="big" id="live"></div>
+  <p class="mute" style="margin-top:10px;font-size:14px">Pedal for a few seconds and turn the resistance knob once after connecting, so live data shows up in the report.</p>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><b>Report</b><span class="mute" id="count"></span></div>
+  <pre id="log">Nothing yet.</pre>
+</div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const S=n=>typeof n==='number'?n:n;
+const NAMES={0x1826:'Fitness Machine (FTMS)',0x1818:'Cycling Power',0x1816:'Speed & Cadence',0x180d:'Heart Rate',0x180a:'Device Information',0x180f:'Battery',
+0x2acc:'FTMS Feature',0x2ad2:'Indoor Bike Data',0x2ad6:'Supported Resistance Range',0x2ad8:'Supported Power Range',0x2ad9:'FTMS Control Point',0x2ada:'FTMS Status',0x2ad3:'Training Status',
+0x2a29:'Manufacturer',0x2a24:'Model Number',0x2a25:'Serial Number',0x2a26:'Firmware Rev',0x2a27:'Hardware Rev',0x2a28:'Software Rev',0x2a63:'CP Measurement',0x2a5b:'CSC Measurement',0x2a37:'Heart Rate'};
+const OPT=[0x1826,0x1818,0x1816,0x180d,0x180a,0x180f,0xfff0,0xffe0,0xffe5,0xfee7,0xffb0,0xffc0,0xffd0,0xff00,0xfe00,0xae00,0xfd00,0x18f0,
+'6e400001-b5a3-f393-e0a9-e50e24dcca9e','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ffe0-0000-1000-8000-00805f9b34fb'];
+let lines=[],dev=null,pkts=0,hasFTMS=false,hasCtrl=false,resBits='';
+const short=u=>{const m=/^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/.exec(u);return m?parseInt(m[1],16):null};
+const label=u=>{const s=short(u);return s!=null?('0x'+s.toString(16).padStart(4,'0')+(NAMES[s]?' '+NAMES[s]:'')):u};
+const hex=dv=>[...new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength)].map(b=>b.toString(16).padStart(2,'0')).join(' ');
+const ascii=dv=>{const a=new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength);return [...a].every(b=>b>=32&&b<127)?new TextDecoder().decode(a):null};
+function log(s){lines.push(s);$('log').textContent=lines.join('\n');$('log').scrollTop=1e9;$('copy').disabled=false}
+function status(s){$('status').textContent=s}
+function verdict(t,cls,why){const v=$('verdict');v.textContent=t;v.className=cls;$('why').textContent=why||''}
+function live(obj){$('live').innerHTML=Object.entries(obj).map(([k,v])=>'<div><span class="mute">'+k+'</span><b>'+String(v).replace(/[&<>]/g,'')+'</b></div>').join('')}
+
+function bikeData(dv){
+  let f=dv.getUint16(0,true),o=2,r={};
+  if(!(f&1)){r['Speed km/h']=(dv.getUint16(o,true)/100).toFixed(1);o+=2}
+  if(f&2)o+=2;
+  if(f&4){r['Cadence rpm']=Math.round(dv.getUint16(o,true)/2);o+=2}
+  if(f&8)o+=2;
+  if(f&16)o+=3;
+  if(f&32){r['Resistance']=dv.getInt16(o,true);o+=2}
+  if(f&64){r['Power W']=dv.getInt16(o,true);o+=2}
+  if(f&128)o+=2;
+  if(f&256)o+=5;
+  if(f&512){r['Heart rate']=dv.getUint8(o);o+=1}
+  if(f&1024)o+=1;
+  if(f&2048){r['Elapsed s']=dv.getUint16(o,true);o+=2}
+  return r;
+}
+function decode(s,dv){
+  try{
+    if(s===0x2acc){const m=dv.getUint32(0,true),t=dv.getUint32(4,true);
+      resBits=(t&4?'resistance ':'')+(t&8?'power(ERG) ':'');
+      return 'machine features 0x'+m.toString(16)+(m&128?' [resistance level]':'')+(m&16384?' [power measurement]':'')+' | target settings 0x'+t.toString(16)+(t&4?' [SET RESISTANCE]':'')+(t&8?' [SET POWER]':'')}
+    if(s===0x2ad6)return 'min '+dv.getInt16(0,true)/10+' max '+dv.getInt16(2,true)/10+' step '+dv.getUint16(4,true)/10;
+    if(s===0x2ad8)return 'min '+dv.getInt16(0,true)+'W max '+dv.getInt16(2,true)+'W step '+dv.getUint16(4,true)+'W';
+    if(s===0x2ad2)return JSON.stringify(bikeData(dv));
+  }catch(e){}
+  return null;
+}
+
+$('go').onclick=async()=>{
+  if(!navigator.bluetooth){verdict('This browser can\'t use Bluetooth','bad','Open this file in Chrome or Edge on a Mac, Windows PC or Android phone.');return}
+  lines=[];pkts=0;hasFTMS=false;hasCtrl=false;resBits='';
+  try{
+    status('Pick the bike in the list Chrome shows…');
+    dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:OPT});
+    log('Device: '+(dev.name||'(no name)')+'  id '+dev.id);
+    dev.addEventListener('gattserverdisconnected',()=>{status('Disconnected.');$('stop').disabled=true});
+    status('Connecting…');
+    const gatt=await dev.gatt.connect();
+    $('stop').disabled=false;
+    const svcs=await gatt.getPrimaryServices();
+    log('Services visible: '+svcs.length+'\n');
+    for(const sv of svcs){
+      const ss=short(sv.uuid);if(ss===0x1826)hasFTMS=true;
+      log('SERVICE '+label(sv.uuid));
+      let chars=[];try{chars=await sv.getCharacteristics()}catch(e){log('  (could not list: '+e.message+')')}
+      for(const c of chars){
+        const p=c.properties,cs=short(c.uuid);if(cs===0x2ad9)hasCtrl=true;
+        const props=['read','write','writeWithoutResponse','notify','indicate'].filter(k=>p[k]).join(',');
+        let line='  CHAR '+label(c.uuid)+'  ['+props+']';
+        if(p.read){try{const v=await c.readValue();const d=decode(cs,v);line+='\n      = '+(d||ascii(v)||hex(v))}catch(e){line+='\n      read failed: '+e.message}}
+        log(line);
+        if((p.notify||p.indicate)&&cs!==0x2ad9){
+          try{await c.startNotifications();
+            c.addEventListener('characteristicvaluechanged',ev=>{const v=ev.target.value;pkts++;$('count').textContent=pkts+' packets';
+              if(cs===0x2ad2)live(bikeData(v));
+              if(pkts<=150)log('  ← '+label(c.uuid).split(' ')[0]+': '+hex(v)+((d=>d?'  '+d:'')(decode(cs,v))))});
+          }catch(e){log('  (notify failed: '+e.message+')')}
+        }
+      }
+      log('');
+    }
+    if(hasFTMS&&hasCtrl)verdict('Standard FTMS bike — good news','ok','It has the fitness-machine control point'+(resBits?' and accepts: '+resBits.trim():'')+'. A page can run P1–P12 by setting resistance on a timer.');
+    else if(hasFTMS)verdict('FTMS data, but no control point found','bad','It reports data the standard way but may not accept resistance commands. The decompiled app will tell us how it does it.');
+    else verdict('Not standard FTMS','bad','It uses a Sportstech/vendor protocol. Copy the report and send it back; the app code will show the commands.');
+    status('Connected. Listening for live data — pedal and turn the knob.');
+  }catch(e){status('Stopped: '+e.message);if(!lines.length)$('log').textContent='Nothing yet.'}
+};
+$('stop').onclick=()=>{try{dev&&dev.gatt.disconnect()}catch(e){}};
+$('copy').onclick=async()=>{const t=lines.join('\n');try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents($('log'));getSelection().removeAllRanges();getSelection().addRange(r);$('copy').textContent='Selected — press Cmd/Ctrl+C'}setTimeout(()=>$('copy').textContent='Copy report',2500)};
+}
+</script>
+</body>
+</html>

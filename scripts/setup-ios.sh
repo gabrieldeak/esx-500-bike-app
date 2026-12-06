@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# One-time setup of the iPad app. Run from the project folder on your Mac: npm run ios:setup
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+command -v xcodebuild >/dev/null || { echo "Xcode is needed: install it from the Mac App Store, open it once, then rerun."; exit 1; }
+
+echo "1/5 Installing packages…"
+npm install
+
+echo "2/5 Building the web code…"
+npm run build
+
+if [ ! -d ios ]; then
+  echo "3/5 Creating the Xcode project…"
+  npx cap add ios
+else
+  echo "3/5 Xcode project already exists, skipping"
+fi
+
+PLIST=ios/App/App/Info.plist
+echo "4/5 Adding the Bluetooth permission text…"
+/usr/libexec/PlistBuddy -c "Delete :NSBluetoothAlwaysUsageDescription" "$PLIST" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :NSBluetoothAlwaysUsageDescription string 'ESX 500 uses Bluetooth to connect to your exercise bike and set its resistance.'" "$PLIST"
+
+echo "    Setting the app icon (optional step)…"
+npx --yes @capacitor/assets@4 generate --ios || echo "    (icon step skipped — the app still works)"
+
+echo "5/5 Syncing and opening Xcode…"
+npx cap sync ios
+npx cap open ios
+
+cat <<'MSG'
+
+In Xcode:
+  1. Click "App" at the top of the left sidebar, then the "Signing & Capabilities" tab.
+  2. Team: choose your name (Personal Team). Add your Apple ID under Xcode > Settings > Accounts if it isn't listed.
+  3. If it says the bundle identifier is taken, change "uk.home.esx500programs" to something unique, e.g. add your initials.
+  4. Plug in the iPad, pick it at the top of the window, and press the ▶ Run button.
+  5. First time only, on the iPad: Settings > Privacy & Security > Developer Mode on (it restarts),
+     then Settings > General > VPN & Device Management > trust your Apple ID.
+
+Every 7 days: plug the iPad in, run `npm run ios:update`, press ▶ again.
+MSG
