@@ -84,14 +84,28 @@ async function send(bytes: number[], quiet = false) {
 }
 const pollFrame = () => [0xf2,0xc3,0x07,mode,clampLvl(level),0,0,0,0xff,0xff,0];
 
-// Browsers' "is there a Bluetooth radio?" answer (getAvailability) is unreliable and often says no when scanning
-// works, so on the web it is only advisory: go on to the device chooser, which gives the real answer.
+// ---- Can this browser use Bluetooth? ----
+// Web Bluetooth is missing in Firefox and iOS Safari, off by default in Brave, and blocked when the phone's
+// Bluetooth or Location is off or the browser lacks Android's "Nearby devices" permission. Say which, in words.
+const webNav = navigator as Navigator & { bluetooth?: { getAvailability?(): Promise<boolean> } };
+const isBrave = 'brave' in navigator;
+const BRAVE_TIP = 'Brave has Bluetooth turned off. Open brave://flags, enable "Web Bluetooth API" and relaunch, then allow Brave "Nearby devices" in Android settings. Or use Chrome.';
+async function btProblem(): Promise<string> {
+  if (Capacitor.isNativePlatform()) return '';
+  if (!webNav.bluetooth) return isBrave ? BRAVE_TIP
+    : 'This browser can\'t use Bluetooth. Use Chrome on Android, Bluefy on iPad, or the iPad app.';
+  // getAvailability can say no when scanning works, so this only explains a failure; it never blocks the chooser
+  const on = await (webNav.bluetooth.getAvailability?.() ?? Promise.resolve(true)).catch(() => true);
+  if (on) return '';
+  return isBrave ? BRAVE_TIP
+    : 'This browser reports Bluetooth as off. Turn on Bluetooth (and Location on Android), and allow the browser "Nearby devices" in Android settings.';
+}
 async function bleInit() {
-  try { await BleClient.initialize({ androidNeverForLocation: true }); }
-  catch (e) {
-    if (Capacitor.isNativePlatform() || !/radio/i.test(errMsg(e))) throw e;
-    log('browser reports no Bluetooth radio; trying anyway');
-  }
+  const problem = await btProblem();
+  if (problem) log('bluetooth check: ' + problem);
+  // on the web the plugin's initialize is only the getAvailability check above, so it's skipped there
+  if (Capacitor.isNativePlatform()) await BleClient.initialize({ androidNeverForLocation: true });
+  return problem;
 }
 const narrow = () => matchMedia('(max-width:500px)').matches;
 const bikeMsg = (t: string) => setText('bikemsg', t);
@@ -186,8 +200,9 @@ async function connect() {
     else disconnectBike();
     return;
   }
+  let problem = '';
   try {
-    await bleInit();
+    problem = await bleInit();
     const dev = await BleClient.requestDevice({ namePrefix: 'EW-BK', optionalServices: [SVC] });
     bikeDev = { id: dev.deviceId, name: dev.name || 'bike' }; bikeWanted = true;
     setConn(false, 'Connecting…');
@@ -197,12 +212,13 @@ async function connect() {
     const msg = errMsg(e);
     setConn(false, 'Not connected');
     // Say what actually went wrong: the reason is what makes a failure fixable.
-    bikeMsg(/cancel/i.test(msg) ? ''
+    // an empty chooser closed by hand is a "cancel" too: if Bluetooth looked blocked, say how to unblock it
+    bikeMsg(problem || (/cancel/i.test(msg) ? ''
       : /not available|unsupported|globally disabled|not supported/i.test(msg)
         ? 'Bluetooth isn\'t available here. Use Chrome on Android, Bluefy on iPad, or the iPad app.'
         : /timeout/i.test(msg)
           ? 'The bike didn\'t answer in time (connection timeout). Keep pedalling so the console stays awake, close the e-Health app, then try again.'
-          : `Couldn't connect to the bike (${msg}). Close the e-Health app, wake the console by pedalling, then try again.`);
+          : `Couldn't connect to the bike (${msg}). Close the e-Health app, wake the console by pedalling, then try again.`));
     log('connect failed: ' + msg);
   }
 }
@@ -230,7 +246,7 @@ function showHr(text: string, problem = false) {
 }
 async function hrStart() {
   if (!hrDev) throw new Error('no strap chosen');
-  await BleClient.connect(hrDev, onHrLost, { timeout: 8000 });
+  await BleClient.connect(hrDev, onHrLost, { timeout: 15000 });
   await BleClient.startNotifications(hrDev, HRS, HRM, onHr);
   hrUp = true;
 }
@@ -255,8 +271,9 @@ $btn('hrconnect').onclick = async () => {
     else disconnectHr();
     return;
   }
+  let problem = '';
   try {
-    await bleInit();
+    problem = await bleInit();
     const dev = await BleClient.requestDevice({ services: [HRS] });
     hrDev = dev.deviceId; hrWanted = true;
     showHr('Connecting to the strap…');
@@ -266,7 +283,8 @@ $btn('hrconnect').onclick = async () => {
     hrWanted = false; hrUp = false;
     if (hrDev) { try { await BleClient.disconnect(hrDev); } catch {} }
     const msg = errMsg(e);
-    showHr(/cancel/i.test(msg) ? '' : HR_TIP, !/cancel/i.test(msg));
+    const tip = problem || (/cancel/i.test(msg) ? '' : HR_TIP);
+    showHr(tip, !!tip);
     log('HR strap failed: ' + msg);
   }
 };
