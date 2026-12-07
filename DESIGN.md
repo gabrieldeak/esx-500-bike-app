@@ -8,6 +8,7 @@ colors:
   ink: "light-dark(#111, #eef1f3)"
   muted-ink: "light-dark(#5a6168, #98a1a9)"
   key-edge: "light-dark(#80878e, #6b737b)"
+  warning-amber: "light-dark(#9a5b00, #f0b429)"
   track: "light-dark(#cfd4d9, #30363c)"
   connected-green: "light-dark(#0a7a3d, #4fd48a)"
   console-black: "#0b0c0d"
@@ -83,7 +84,7 @@ typography:
     fontWeight: 700
   headline-phone:
     fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif"
-    fontSize: "21px"
+    fontSize: "23px"
     fontWeight: 700
   headline-sideways:
     fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif"
@@ -206,7 +207,8 @@ The device sits in the bike's tablet holder, an arm's length away, and is mostly
 The palette is mostly greys. Two lit colours, LED white and Console Red, do all the signalling.
 
 ### Primary
-- **Console Red** (`console-red`): the "now and go" colour. It marks the current program segment and its level number, the progress cursor, the time-left readout, the main action (Connect bike, Start, Resume, Resume ride, Save / share FIT), the next-change countdown in its last 10 seconds, the ring on a level tile that just changed or isn't being followed, the left rule of an error message, the selected program's outline and keyboard focus rings.
+- **Console Red** (`console-red`): the "now and go" colour. It marks the current program segment and its level number, the progress cursor, the time-left readout and "● Rec" while riding, the next-change Cue in its last 10 seconds, the one main action per area (Connect bike, Start, Resume, Resume ride, Save / share FIT), an armed two-tap key, error rules and keyboard focus rings. Nothing else.
+- **Warning Amber** (`warning-amber`): problems that are not errors, such as the bike level not following the target. A 3px ring on the tile and an amber label. At least 4.5:1 in both modes.
 
 ### Neutral
 - **Canvas** (`canvas`): the page background. Readout tiles, program keys and form fields use it too, so they read as inset into their panel.
@@ -225,7 +227,7 @@ The palette is mostly greys. Two lit colours, LED white and Console Red, do all 
 - **Screen Axis** (`screen-axis`) and **Screen Label** (`screen-label`): the axis numbers, level numbers above bars, segment info and the tap hint.
 
 ### Named Rules
-**The Now-and-Go Rule.** Console Red only marks what is happening now (current segment, cursor, time left) or the one main action. Never use it for decoration, section headings or secondary buttons.
+**The Now-and-Go Rule.** Console Red only marks what is happening now (current segment, cursor, time left) or the one main action. The selected program and the level-change ring use Ink; warnings use Warning Amber. Never use red for decoration, section headings, selection or secondary actions.
 
 **The Always-Black Screen Rule.** The console screen is Console Black in light mode too. It is the bike's screen, not a themed card.
 
@@ -241,7 +243,7 @@ The palette is mostly greys. Two lit colours, LED white and Console Red, do all 
 ### Hierarchy
 - **Display** (700, clamp(30px, 4.6vw, 60px), 1.15): time left (or time ridden after a ride), in Console Red while riding. iPad portrait raises it to clamp(48px, 8vw, 80px); phones fix it at 34px.
 - **Cue** (700, clamp(18px, 2.2vw, 30px), 1.2): the next level change ("Next L12 in 0:23") under time left. 20px on phones.
-- **Headline** (700, 28px, 1.1): the app title. 21px on phones, 19px on a phone held sideways.
+- **Headline** (700, 28px, 1.1): the app title. 23px on phones, 19px on a phone held sideways (deliberately compact there; headings are set apart by weight).
 - **Title** (700, 18px): card headings such as "Choose a program" and "Settings".
 - **Readout** (700, clamp(22px, 2.8vw, 38px), 1.15): live values (levels, cadence, power, speed, heart rate). 24px on phones (Target level 30px), 22px on a phone held sideways, clamp(34px, 5.4vw, 56px) on iPad portrait.
 - **Body** (400, 16px, 1.5): help text, status lines, ride summary.
@@ -266,7 +268,7 @@ The ride panel is the one part that changes shape per device, so the graph, the 
 - **iPad portrait (721–1100px wide, upright):** one column. The graph is followed by the three ride controls, then time left on its own row, then a 3×2 grid of large readouts.
 - **Phone portrait (720px wide or less):** one column. Same order as iPad portrait, with a shorter graph (clamp(150px, 24vh, 220px)), tighter spacing and smaller readouts.
 - **Phone held sideways (landscape, height 520px or less):** the graph and controls take the left three fifths and the readouts the right two fifths. The graph's height fills the remaining screen, and the tap hint is hidden.
-- **Narrow phones (460px or less):** header button labels drop their last word ("Connect HR", "Next") so nothing wraps.
+- **Narrow phones (460px or less):** header button labels drop their last word ("Connect HR", "Next") so nothing wraps. At 500px or less, armed keys read as a short question ("Stop?", "Skip?", "Finish?", "Start?", "Disconnect?").
 
 Spacing is tight inside groups (6–10px) and wider between them (14px between cards, 16px inside cards). The program grid fills the width with keys at least 130px wide.
 
@@ -287,11 +289,11 @@ Corners are gently rounded and get rounder as the element gets bigger: level seg
 Flat, solid keys, like the console's own buttons.
 - **Shape:** 8px corners, at least 44px tall. Ride controls are 52px tall on touch screens.
 - **Primary:** Console Red with white text, 18px side padding. Used for the main action in each area only.
-- **Secondary:** transparent, with Ink text and a 2px Key Edge outline. Used for Pause, Next segment, Stop, Connect HR strap, End ride here, Discard, Ride again, Share again, and Disconnect bike once connected.
+- **Secondary:** transparent, with Ink text and a 2px Key Edge outline. Used for Pause, Next segment, Stop, Connect HR strap, Keep what was recorded, Discard, Ride again, Share again, and Disconnect bike once connected.
 - **Focus:** a 3px Console Red outline, 2px outside the key.
 - **Disabled:** secondary keys at 40% opacity. A disabled main key turns Track with Muted Ink text, never faded red, and the screen says why ("Connect the bike to start").
-- **Ride controls:** three keys in one row. The first is Start (red), then Pause (secondary) while riding, then Resume (red) when paused. Next segment becomes Finish on the last segment. Stop sits 12px further away from Next.
-- **Armed:** every action that ends, skips or replaces something needs two taps: Stop, Next/Finish, Disconnect bike during a ride, Start over an unsaved ride, Discard, and resuming over an unsaved last ride. The first tap turns the key into "Confirm …" (just "Confirm" at 500px or less) with a Console Red outline and text on a transparent key for 3 seconds, and its accessible name says to tap again. There are no browser confirm() dialogs.
+- **Ride controls:** three keys in one grid row (1.2fr 1fr 1fr) at every size. The first is Start (red), then Pause (secondary) while riding, then Resume (red) when paused. Next segment becomes Finish on the last segment; Next also works while paused. Stop sits 12px further away from Next. After a kept ride that isn't saved as FIT yet, Next and Stop give way to a red Save / share FIT key spanning two columns, and Start turns secondary. On mouse-and-keyboard devices a muted line under the keys lists the shortcuts.
+- **Armed:** every action that ends, skips or replaces something needs two taps: Stop, Next/Finish, Disconnect bike or HR strap during a ride, Start over an unsaved ride, Discard, and resuming over an unsaved last ride. The first tap turns the key into "Confirm …" (a short question at 500px or less) filled Console Red with white text for 3 seconds, and its accessible name says to tap again. There are no browser confirm() dialogs. What the second tap will do, when it isn't obvious ("Under a minute: this ride won't be kept.", "The unsaved last ride will be replaced."), shows in the Cue line.
 - **Keyboard / remote:** Space starts, pauses and resumes; N is Next; Esc is Stop. Each still needs its confirming second press.
 
 ### Readout tiles
@@ -300,7 +302,7 @@ Flat, solid keys, like the console's own buttons.
 
 ### Program keys
 - **Style:** Canvas keys with 8px corners and at least 74px tall. The program name sits above a mini step graph drawn in the text colour.
-- **Selected:** a 2px Console Red outline, with no fill change.
+- **Selected:** a 2px Ink outline, with no fill change. During a ride the grid is replaced by "Programs are locked during a ride."
 
 ### Cards / Containers
 - **Corner Style:** 12px.
@@ -308,19 +310,19 @@ Flat, solid keys, like the console's own buttons.
 - **Shadow Strategy:** none; see Elevation & Depth.
 - **Internal Padding:** 16px, reduced to 8–10px on phones for the ride panel.
 - **Collapsible cards** (Bike check): the same card, with a bold title as a 44px summary line.
-- **Error lines:** Ink text with a 3px Console Red rule on the left, announced to screen readers. Used for bike, strap, settings and save problems only; working states live in the readouts.
+- **Error lines:** Ink text with a 3px Console Red rule on the left, announced to screen readers. Used for bike, strap, settings and save problems only; working states live in the readouts. Progress messages ("Connecting to the strap…") use plain Muted Ink, without the rule. Hints during a ride (such as the 30-second dropout hint) go on the console screen's hint line, so the ride keys never move.
 
 ### Inputs / Fields
 - **Style:** a Canvas fill, Ink text, a 2px Key Edge outline, 8px corners and 44px tall.
 - **Focus:** the shared 3px Console Red focus ring.
 
 ### Ride states
-- **Before a ride:** time left shows the planned length in Ink, not red. The screen header shows the program, its length and level range (e.g. "P4 20 min · levels 1–10").
-- **Riding:** time left turns Console Red, its label adds "● Rec" (red dot) or "no bike data". The Cue line under it shows "Next L12 in 0:23" when the next segment changes level, turning red for the last 10 seconds. The screen's top right shows "Seg 6/16". When the level changes, the Target level tile gets a 2px Console Red inner ring for 3 seconds and the phone vibrates briefly. If the bike level differs from the target for 5 seconds, the Bike level tile gets the same ring and its label reads "Not following". The tap hint is hidden. The Heart rate label says where the value comes from ("· strap" or "· grips").
-- **Paused:** "Paused" (or "Bike lost", with "Reconnecting 0:42" as the Cue) in bold LED White, the current column and cursor turn Screen Label grey, time left turns Muted Ink, and Resume becomes the red key.
-- **Bike lost:** live readouts show "–" instead of their last values. After 30 seconds an error line says the ride is paused and saved, and suggests pedalling to wake the console or Stop.
-- **Finished:** the screen keeps the ridden program (all columns spent after a full ride) with "P4 complete", "Stopped · ride saved" or "… under a minute, not saved" in bold. The big tile reads "Ridden" and the time ridden, until a new Start or a program or setting change.
-- **Last ride card:** shows "FIT saved ✓" with import hints, or "Not saved yet". Once saved, the main key becomes the secondary "Share again". "Ride P4 again" selects that program.
+- **Before a ride:** the big tile reads "Length" with the planned length in Ink, not red, and Target level shows the first segment's level in Muted Ink. The screen header shows the program, its length and level range (e.g. "P4 20 min · levels 1–10"). With an unfinished ride waiting, the screen previews it instead (ridden segments spent, cursor where it stopped, "Unfinished ride", the time left), the Unfinished ride card above holds the main action, and Start turns secondary.
+- **Riding:** time left turns Console Red, its label adds "● Rec" (red dot) or "no bike data". The Cue line under it shows "Next L12 in 0:23" when the next segment changes level, turning red for the last 10 seconds. The screen's top right shows "Seg 6/16". When the level changes, the Target level tile gets a 2px Ink inner ring for 3 seconds and the phone vibrates briefly. If the bike level differs from the target for 5 seconds, the Bike level tile gets a 3px Warning Amber ring and its label reads "Not following" in amber. The tap hint is hidden. The Heart rate label says where the value comes from ("· strap" or "· grips").
+- **Paused:** "Paused" (or "Bike lost") in bold LED White at the screen's top right, and the Cue line says "Paused · tap Resume" (or "Reconnecting 0:42"). The current column and cursor turn Screen Label grey, time left turns Muted Ink, and Resume becomes the red key.
+- **Bike lost:** live readouts show "–" instead of their last values. After 30 seconds the screen's hint line says "Ride saved. Pedal to wake the console, or Stop."
+- **Finished:** the screen keeps the ridden program, with the segments ridden shown spent, and "P4 complete" or "Stopped" in bold. The big tile reads "Ridden" with the time ridden, and the Cue line gives the totals (distance, average power and heart rate, kcal) or "Under a minute · not kept". Live tiles turn Muted Ink. This stays until a new Start or a program or setting change. "Kept" means stored on this device; "saved" is used only for the FIT file.
+- **Last ride card:** says "Kept on this device, not on Garmin yet" or "FIT saved ✓", with tappable links to Garmin Connect's import page and Strava's upload page. Once saved, the main key becomes the secondary "Share again". "Ride P4 again" selects that program. The page never scrolls on its own.
 - **During a ride** the program keys, the workout length and Test a level are disabled, the level fields apply only when committed, and the Last ride card is hidden.
 
 ### Console Screen with Program Graph (signature component)

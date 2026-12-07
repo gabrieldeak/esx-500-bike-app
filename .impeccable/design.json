@@ -188,6 +188,12 @@
           "oklch(84% 0.016 245)",
           "oklch(95% 0.016 245)"
         ]
+      },
+      "warning-amber": {
+        "role": "semantic",
+        "displayName": "Warning Amber",
+        "canonical": "light-dark(#9a5b00, #f0b429)",
+        "description": "Problems that are not errors (bike not following the target): a 3px tile ring and an amber label."
       }
     },
     "typographyMeta": {

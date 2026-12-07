@@ -13,7 +13,7 @@
 <title>ESX 500 Programs</title>
 <style>
 /* VOICE: gym console, direct. IDEA: the bike's own P1–P12 panel brought back. PICTURE: lit dot-matrix profile in real levels with a moving cursor. COLOUR: console black, LED white, Sportstech red. TYPE: system sans, tabular numbers. LAYOUT: connect bar, profile + readouts, program grid, settings. */
-:root{color-scheme:light dark;--bg:light-dark(#e9ecef,#121417);--panel:light-dark(#fff,#1d2125);--ink:light-dark(#111,#eef1f3);--mute:light-dark(#5a6168,#98a1a9);--red:#e1251b;--dim:light-dark(#cfd4d9,#30363c);--edge:light-dark(#80878e,#6b737b);--ok:light-dark(#0a7a3d,#4fd48a)}
+:root{color-scheme:light dark;--bg:light-dark(#e9ecef,#121417);--panel:light-dark(#fff,#1d2125);--ink:light-dark(#111,#eef1f3);--mute:light-dark(#5a6168,#98a1a9);--red:#e1251b;--dim:light-dark(#cfd4d9,#30363c);--edge:light-dark(#80878e,#6b737b);--warn:light-dark(#9a5b00,#f0b429);--ok:light-dark(#0a7a3d,#4fd48a)}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
@@ -23,7 +23,8 @@ h1{font-size:28px;line-height:1.1;margin:0}h2{font-size:18px;margin:0 0 10px}
 button,select,input{font:600 16px system-ui,-apple-system,sans-serif;min-height:44px;border-radius:8px}
 button{padding:0 18px;border:0;background:var(--red);color:#fff;cursor:pointer}
 button.sec{background:transparent;color:var(--ink);border:2px solid var(--edge)}
-button.armed{background:transparent;color:var(--red);border:2px solid var(--red)}   /* first tap of a two-tap action */
+button.armed,button.sec.armed{background:var(--red);color:#fff;border:2px solid var(--red)}   /* first tap of a two-tap action */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 button:disabled{opacity:.4;cursor:default}button:disabled:not(.sec):not(.prog){background:var(--dim);color:var(--mute);opacity:1}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 select,input{background:var(--bg);color:var(--ink);border:2px solid var(--edge);padding:0 10px}
 p{text-wrap:pretty}
@@ -42,7 +43,7 @@ label{display:inline-flex;gap:8px;align-items:center}
 #conn{font-size:15px}
 @media(max-width:720px){
   .top{gap:8px}
-  h1{font-size:21px}
+  h1{font-size:23px}
   .top .tag{display:none}
   .top .row{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
   #conn{grid-column:1/-1;grid-row:1}
@@ -59,7 +60,7 @@ label{display:inline-flex;gap:8px;align-items:center}
 <div class="card" id="resume" hidden>
   <h2>Unfinished ride</h2>
   <p id="resumesum" style="margin:0 0 10px"></p>
-  <div class="row"><button id="resumego">Resume ride</button><button id="resumesave" class="sec">End ride here</button><button id="resumedrop" class="sec">Discard</button></div>
+  <div class="row"><button id="resumego">Resume ride</button><button id="resumesave" class="sec">Keep what was recorded</button><button id="resumedrop" class="sec">Discard</button></div>
   <p id="resumehint" class="mute" role="status" style="margin:10px 0 0"></p>
 </div>
 
@@ -75,17 +76,21 @@ label{display:inline-flex;gap:8px;align-items:center}
 #peek{min-height:22px;font-size:14px;color:#98a1a9;margin-top:6px}
 .shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
 #pname{font-size:20px}#pmeta,#seginfo{color:#98a1a9;font-size:15px}#seginfo{text-align:right}
-.ctl{margin-top:12px}.ctl #stop{margin-left:12px}          /* keep Stop apart from Next */
+.ctl{margin-top:12px;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px}.ctl #stop{margin-left:12px}          /* keep Stop apart from Next */
 .big b{color:var(--ink)}                                     /* red only while the ride runs */
 .stage.running .big b{color:var(--red)}
 .stage.paused .big b{color:var(--mute)}
 .stage.paused #seginfo,.stage.done #seginfo{color:#f2f4f5;font-weight:700}
-.stage.running #peek{visibility:hidden}
+.stage.running #peek{visibility:hidden}.stage #peek.hint{visibility:visible;color:#f2f4f5;font-weight:700}
 #nextinfo{display:block;font-size:clamp(18px,2.2vw,30px);font-weight:700;color:var(--ink);line-height:1.2}
 .stage.running #nextinfo{min-height:1.2em}#nextinfo.soon{color:var(--red)}
-.stat.warn{box-shadow:inset 0 0 0 2px var(--red)}#blevnote{color:var(--ink);font-weight:700}.warn .blevname{display:none}
+.stat.warn{box-shadow:inset 0 0 0 3px var(--warn)}#blevnote{color:var(--warn);font-weight:700}   /* a problem: amber, never the red of now/go */
+.stat.pre b,.stage.done .stat:not(.big) b{color:var(--mute)}   /* not live ride values */
+#psave{display:none;grid-column:span 2}.stage.unsaved #psave{display:block}.stage.unsaved #skip,.stage.unsaved #stop{display:none}
+.keyhint{display:none;margin:8px 0 0;font-size:13px;color:var(--mute)}
+@media(hover:hover) and (pointer:fine){.keyhint{display:block}}.warn .blevname{display:none}
 #recstat{color:var(--mute)}.stat .recdot{color:var(--red);font-size:1.3em;line-height:0}
-.stat.chg{box-shadow:inset 0 0 0 2px var(--red)}            /* level just changed */
+.stat.chg{box-shadow:inset 0 0 0 2px var(--ink)}            /* level just changed (routine, so ink) */
 @media(pointer:coarse){.stage .ctl button{min-height:52px}}   /* beats the landscape 44px rule */   /* sweaty fingers, mid-ride */
 
 /* Single column: phones, and tablets held upright (iPad portrait) */
@@ -125,7 +130,7 @@ label{display:inline-flex;gap:8px;align-items:center}
   .card.stage{grid-template-columns:minmax(0,3fr) minmax(0,2fr);padding:8px;gap:8px;margin:8px 0}
   .screen{padding:8px}
   .screen .fig{height:calc(100dvh - 210px);min-height:110px}
-  #peek{display:none}
+  #peek{display:none}#peek.hint{display:block}
   .ctl{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;margin-top:8px}
   .ctl button{min-height:44px;padding:0 4px}
   .ctl .wide{display:none}
@@ -136,17 +141,20 @@ label{display:inline-flex;gap:8px;align-items:center}
 }
 </style>
 <div class="card stage" id="stage">
+  <h2 class="vh">Ride</h2>
   <div>
     <div class="screen">
       <div class="shead"><div><b id="pname">P4</b> <span id="pmeta"></span></div><span id="seginfo" aria-live="polite">Ready</span></div>
-      <div class="fig"><svg id="prof" role="img" aria-label="Program profile in resistance levels"></svg></div>
-      <div id="peek">Tap a bar to see its level and time.</div>
+      <div class="fig"><svg id="prof" role="img" tabindex="0" aria-label="Program profile in resistance levels"></svg></div>
+      <div id="peek" aria-live="polite">Tap a bar to see its level and time.</div>
     </div>
     <div class="row ctl">
       <button id="start" disabled>Start</button>
       <button id="skip" class="sec" disabled aria-label="Next segment">Next<span class="wide"> segment</span></button>
       <button id="stop" class="sec" disabled>Stop</button>
+      <button id="psave">Save / share FIT</button>
     </div>
+    <p class="keyhint">Keys: Space start / pause · N next · Esc stop</p>
   </div>
   <div class="stats">
     <div class="stat big"><span><span id="tlabel">Time left</span><span id="recstat"></span></span><b id="tleft">--:--</b><span id="nextinfo"></span></div>
@@ -171,14 +179,16 @@ label{display:inline-flex;gap:8px;align-items:center}
 <style>
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .prog{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-height:74px;padding:8px 10px;background:var(--bg);color:var(--ink);border:2px solid transparent;text-align:left}
-.prog[aria-pressed=true]{border-color:var(--red)}
+.prog[aria-pressed=true]{border-color:var(--ink)}
 .prog svg{width:100%;height:34px}
 .prog:disabled{opacity:.4}
+.locked,body.riding #grid,body.riding .shapes{display:none}body.riding .locked{display:block}
 </style>
 <div class="card">
   <h2>Choose a program</h2>
   <div class="grid" id="grid"></div>
-  <p class="mute" style="font-size:14px;margin:10px 0 0">Shapes are copied by eye from the console's printed icons, so exact steps may differ slightly from the originals.</p>
+  <p class="mute locked" style="margin:0">Programs are locked during a ride.</p>
+  <p class="mute shapes" style="font-size:14px;margin:10px 0 0">Shapes are copied by eye from the console's printed icons, so exact steps may differ slightly from the originals.</p>
   <h2 style="margin-top:18px">Length and levels</h2>
   <div class="row">
     <label>Workout length <select id="dur"><option value="10">10 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select></label>
