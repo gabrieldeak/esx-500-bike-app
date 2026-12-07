@@ -84,6 +84,15 @@ async function send(bytes: number[], quiet = false) {
 }
 const pollFrame = () => [0xf2,0xc3,0x07,mode,clampLvl(level),0,0,0,0xff,0xff,0];
 
+// Browsers' "is there a Bluetooth radio?" answer (getAvailability) is unreliable and often says no when scanning
+// works, so on the web it is only advisory: go on to the device chooser, which gives the real answer.
+async function bleInit() {
+  try { await BleClient.initialize({ androidNeverForLocation: true }); }
+  catch (e) {
+    if (Capacitor.isNativePlatform() || !/radio/i.test(errMsg(e))) throw e;
+    log('browser reports no Bluetooth radio; trying anyway');
+  }
+}
 const narrow = () => matchMedia('(max-width:500px)').matches;
 const bikeMsg = (t: string) => setText('bikemsg', t);
 
@@ -178,7 +187,7 @@ async function connect() {
     return;
   }
   try {
-    await BleClient.initialize({ androidNeverForLocation: true });
+    await bleInit();
     const dev = await BleClient.requestDevice({ namePrefix: 'EW-BK', optionalServices: [SVC] });
     bikeDev = { id: dev.deviceId, name: dev.name || 'bike' }; bikeWanted = true;
     setConn(false, 'Connecting…');
@@ -247,7 +256,7 @@ $btn('hrconnect').onclick = async () => {
     return;
   }
   try {
-    await BleClient.initialize({ androidNeverForLocation: true });
+    await bleInit();
     const dev = await BleClient.requestDevice({ services: [HRS] });
     hrDev = dev.deviceId; hrWanted = true;
     showHr('Connecting to the strap…');
