@@ -55,6 +55,8 @@ let deviceId: string | null = null, busy = false, level = 0, mode = 1;
 let poll: number | undefined, timer: number | undefined, wake: WakeLockSentinel | null = null;
 let sel: Program = 'P4', run: Run | null = null;
 let cur: Reading | null = null;
+let pending = readJson<SavedRun>('esx500.run');            // an unfinished ride from before a reload
+if (pending && !isProgram(pending.prog)) pending = null;   // unreadable or from an unknown version
 
 // ---- Saved settings (per device, optional) ----
 const store = {
@@ -127,7 +129,8 @@ const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 function bikeDown() { clearInterval(poll); poll = undefined; deviceId = null; clearReadouts(); }
 async function bikeStart() {
   if (!bikeDev) throw new Error('no bike chosen');
-  await BleClient.connect(bikeDev.id, onBikeLost, { timeout: 8000 });
+  // A first connection on Android can take ~10 s; the plugin's own default is 10 s, so allow more, never less.
+  await BleClient.connect(bikeDev.id, onBikeLost, { timeout: 15000 });
   try {
     deviceId = bikeDev.id;
     await BleClient.startNotifications(deviceId, SVC, RX, onPacket);
@@ -184,10 +187,13 @@ async function connect() {
     bikeWanted = false; bikeDown();
     const msg = errMsg(e);
     setConn(false, 'Not connected');
+    // Say what actually went wrong: the reason is what makes a failure fixable.
     bikeMsg(/cancel/i.test(msg) ? ''
       : /not available|unsupported|globally disabled|not supported/i.test(msg)
         ? 'Bluetooth isn\'t available here. Use Chrome on Android, Bluefy on iPad, or the iPad app.'
-        : 'Bike not found. Close the e-Health app, wake the console by pedalling, then try again.');
+        : /timeout/i.test(msg)
+          ? 'The bike didn\'t answer in time (connection timeout). Keep pedalling so the console stays awake, close the e-Health app, then try again.'
+          : `Couldn't connect to the bike (${msg}). Close the e-Health app, wake the console by pedalling, then try again.`);
     log('connect failed: ' + msg);
   }
 }
@@ -652,8 +658,6 @@ function saveRun() {
     else localStorage.removeItem('esx500.run');
   } catch (e) { log('could not store the ride in progress: ' + errMsg(e)); }
 }
-let pending = readJson<SavedRun>('esx500.run');
-if (pending && !isProgram(pending.prog)) pending = null;   // unreadable or from an unknown version
 function showResume() {
   $('resume').hidden = !pending;
   if (!pending) return;

@@ -1,5 +1,5 @@
 // Caches the app so it opens offline. Bump VERSION when you change files.
-const VERSION = 'esx500-v6';
+const VERSION = 'esx500-v7';
 const FILES = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
@@ -8,8 +8,8 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
-  // network first, fall back to cache when offline
-  e.respondWith(fetch(e.request).then((r) => {
+  // network first (revalidated, so a new app.js never meets a stale index.html), cache when offline
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => {
     const copy = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); return r;
   }).catch(() => caches.match(e.request).then((m) => m || caches.match('index.html'))));
 });
