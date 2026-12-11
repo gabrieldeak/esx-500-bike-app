@@ -39,20 +39,21 @@ label{display:inline-flex;gap:8px;align-items:center}
 <main>
 <style>
 .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--dim);margin-right:6px}.dot.on{background:var(--ok)}
-#conn{font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;color:var(--mute)}
+.chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.chip svg{width:20px;height:20px;flex:none;color:var(--edge)}.chip.on svg{color:var(--ok)}#hrstat.on path{fill:currentColor}
 @media(max-width:720px){
   .top{gap:8px}
   h1{font-size:23px}
   .top .tag{display:none}
   .top .row{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  #conn{grid-column:1/-1;grid-row:1}
+  .chips{grid-column:1/-1;grid-row:1}
 }
 @media(max-width:460px){.top .wide{display:none}}
 </style>
 <div class="top">
   <div><h1>ESX 500 Programs</h1><p class="mute tag" style="margin:4px 0 0">P1–P12 for the Sportstech ESX 500, over Bluetooth.</p></div>
-  <div class="row"><span id="conn" class="mute" role="status"><span class="dot"></span>Not connected</span><button id="hrconnect" class="sec" aria-label="Connect HR strap">Connect HR<span class="wide"> strap</span></button><button id="connect">Connect bike</button></div>
+  <div class="row"><span class="chips"><span id="conn" class="chip" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg><span>Not connected</span></span><span id="hrstat" class="chip" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg><span>No HR strap</span></span></span><button id="hrconnect" class="sec" aria-label="Connect HR strap">Connect HR<span class="wide"> strap</span></button><button id="connect">Connect bike</button></div>
 </div>
 <p id="bikemsg" role="alert" class="alert" style="margin:8px 0 0;font-size:15px"></p>
 <p id="hrmsg" role="status" class="mute alert" style="margin:8px 0 0;font-size:15px"></p>
@@ -74,8 +75,20 @@ label{display:inline-flex;gap:8px;align-items:center}
 .stat span{font-size:13px;color:var(--mute)}
 .big{grid-column:1/-1}.big b{font-size:clamp(30px,4.6vw,60px)}
 #peek{min-height:22px;font-size:14px;color:#98a1a9;margin-top:6px}
-.shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
-#pname{font-size:20px}#pmeta,#seginfo{color:#98a1a9;font-size:15px}#seginfo{text-align:right}
+.shead{display:flex;align-items:center;gap:10px;margin-bottom:6px}.shead #seginfo{margin-left:auto}
+.iconkey{flex:none;width:44px;padding:0;display:grid;place-items:center;background:transparent;color:#f2f4f5;border:2px solid #6d757c}
+.iconkey svg{width:20px;height:20px}.iconkey .out,.stage.max .iconkey .in{display:none}.stage.max .iconkey .out{display:block}
+/* Full-screen ride view: the header stays, the ride panel fills the rest of the screen, the other cards hide */
+body.max{overflow:hidden}
+body.max main{max-width:none;height:100dvh;display:flex;flex-direction:column;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+body.max main>:not(.top,#bikemsg,#hrmsg,#stage,style),body.max .top .tag,body.max .alert:empty{display:none}
+.card.stage.max{flex:1;min-height:0;margin:12px 0 0;grid-template-rows:minmax(0,1fr);animation:maxin .18s ease-out}   /* .card.stage.max outranks the phone .card.stage margins */
+@keyframes maxin{from{opacity:0}}
+.stage.max .left{display:flex;flex-direction:column;min-height:0}
+.stage.max .screen{flex:1;display:flex;flex-direction:column;min-height:0}
+.stage.max .screen .fig{flex:1;height:auto;min-height:120px}
+.stage.max .stats{align-content:stretch}.stage.max .stat:not(.big){display:flex;flex-direction:column;justify-content:center}
+#pname{font-size:20px}#pmeta,#seginfo{color:#98a1a9;font-size:15px}#pmeta{white-space:nowrap}#seginfo{text-align:right}
 .ctl{margin-top:12px;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px}.ctl #stop{margin-left:12px}          /* keep Stop apart from Next */
 .big b{color:var(--ink)}                                     /* red only while the ride runs */
 .stage.running .big b{color:var(--red)}
@@ -100,12 +113,15 @@ label{display:inline-flex;gap:8px;align-items:center}
   .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
   .big{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;column-gap:12px}
   #nextinfo{flex-basis:100%}
+  .card.stage.max{grid-template-rows:auto minmax(0,1fr)}
+  .stage.max .screen,.stage.max .screen .fig{flex:none}.stage.max .screen .fig{height:min(50vw,40dvh)}   /* not taller than it is wide */
 }
 /* iPad portrait: room for big numbers under the graph */
 @media(min-width:721px) and (max-width:1100px) and (orientation:portrait){
   .stat{padding:10px 14px}.stat span{font-size:15px}
   .stat b{font-size:clamp(34px,5.4vw,56px)}
   .big b{font-size:clamp(48px,8vw,80px)}
+  .stage.max .stat b{font-size:clamp(40px,7vw,72px)}.stage.max .big b{font-size:clamp(56px,10vw,110px)}
 }
 /* Phone portrait */
 @media(max-width:720px){
@@ -121,6 +137,7 @@ label{display:inline-flex;gap:8px;align-items:center}
   .stat{padding:6px 8px}.stat b{font-size:24px}.stat span{font-size:12px}
   .stat.lvl b{font-size:30px}
   .big b{font-size:34px}#nextinfo{font-size:20px}
+  .stage.max .stat b{font-size:32px}.stage.max .stat.lvl b{font-size:38px}.stage.max .big b{font-size:46px}
 }
 /* Phone on its side: graph and controls left, readouts right, all in one screen */
 @media(orientation:landscape) and (max-height:520px){
@@ -138,13 +155,24 @@ label{display:inline-flex;gap:8px;align-items:center}
   .stat{padding:4px 8px}.stat b{font-size:22px}.stat span{font-size:12px}
   .big{display:flex;justify-content:space-between;align-items:baseline}
   .big b{font-size:28px}
+  .card.stage.max{grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:minmax(0,1fr)}
+  .stage.max .screen,.stage.max .screen .fig{flex:1}.stage.max .screen .fig{height:auto}
+}
+@media(min-width:721px) and (orientation:landscape) and (min-height:521px){
+  .card.stage.max{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+  .stage.max .stats{grid-template-columns:minmax(0,1.8fr) repeat(6,minmax(0,1fr))}
+  .stage.max .big{grid-column:auto}
+  .stage.max .stat{padding:10px 12px}.stage.max .stat span{font-size:15px}
+  .stage.max .stat b{font-size:clamp(28px,3.4vw,52px)}.stage.max .big b{font-size:clamp(44px,5.4vw,80px)}
+  .stage.max #nextinfo{font-size:clamp(16px,1.7vw,24px)}
 }
 </style>
 <div class="card stage" id="stage">
   <h2 class="vh">Ride</h2>
-  <div>
+  <div class="left">
     <div class="screen">
-      <div class="shead"><div><b id="pname">P4</b> <span id="pmeta"></span></div><span id="seginfo" aria-live="polite">Ready</span></div>
+      <div class="shead"><div><b id="pname">P4</b> <span id="pmeta"></span></div><span id="seginfo" aria-live="polite">Ready</span>
+        <button id="max" class="iconkey" aria-label="Full screen ride view" title="Full screen (F)" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="in" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="out" d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/></svg></button></div>
       <div class="fig"><svg id="prof" role="img" tabindex="0" aria-label="Program profile in resistance levels"></svg></div>
       <div id="peek" aria-live="polite">Tap a bar to see its level and time.</div>
     </div>
@@ -154,7 +182,7 @@ label{display:inline-flex;gap:8px;align-items:center}
       <button id="stop" class="sec" disabled>Stop</button>
       <button id="psave">Save / share FIT</button>
     </div>
-    <p class="keyhint">Keys: Space start / pause · N next · Esc stop</p>
+    <p class="keyhint">Keys: Space start / pause · N next · Esc stop · F full screen</p>
   </div>
   <div class="stats">
     <div class="stat big"><span><span id="tlabel">Time left</span><span id="recstat"></span></span><b id="tleft">--:--</b><span id="nextinfo"></span></div>

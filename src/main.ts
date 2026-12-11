@@ -113,8 +113,7 @@ const narrow = () => matchMedia('(max-width:500px)').matches;
 const bikeMsg = (t: string) => setText('bikemsg', t);
 
 function setConn(on: boolean, text: string) {
-  const c = $('conn'); c.textContent = '';
-  const d = document.createElement('span'); d.className = 'dot' + (on ? ' on' : ''); c.append(d, text);
+  const c = $('conn'); c.classList.toggle('on', on); c.lastElementChild!.textContent = text;
   controls();
 }
 
@@ -243,6 +242,8 @@ function showHr(text: string, problem = false) {
   const b = $('hrconnect'), verb = hrWanted ? 'Disconnect' : 'Connect';
   b.innerHTML = verb + ' HR<span class="wide"> strap</span>';
   b.setAttribute('aria-label', verb + ' HR strap');
+  const st = $('hrstat'); st.classList.toggle('on', hrUp);
+  st.lastElementChild!.textContent = hrUp ? 'Strap connected' : hrWanted ? 'Strap connecting…' : 'No HR strap';
   setText('hrmsg', text);     // the working state shows in the Heart rate tile
   $('hrmsg').classList.toggle('alert', problem);
 }
@@ -377,6 +378,8 @@ function screenHint(t: string) {
 }
 
 // ---- Workout ----
+let big = false;   // full-screen ride view: opens on Start/Resume, closes when the ride ends
+$btn('max').onclick = () => { big = !big; controls(); };
 function controls() {
   const s = $btn('start'), k = $btn('skip'), st = $('stage'), last = !!run && run.seg === NSEG - 1;
   const unsaved = !run && !!done?.kept && !loadRide()?.saved;   // finished ride not yet on Garmin: saving is the "go"
@@ -397,6 +400,8 @@ function controls() {
   st.classList.toggle('done', !run && !!done);
   st.classList.toggle('unsaved', unsaved);
   document.body.classList.toggle('riding', !!run);
+  st.classList.toggle('max', big); document.body.classList.toggle('max', big);
+  $('max').setAttribute('aria-pressed', String(big));
   $field('dur').disabled = !!run;
   for (const b of progKeys()) b.disabled = !!run;
   $btn('tset').disabled = !deviceId || !!run;                // a test level would override the program mid-ride
@@ -510,7 +515,7 @@ function go(r: Run) {                         // start or resume a run
   level = -1; apply();
   setText('tleft', mmss((NSEG - 1 - r.seg) * r.segS + r.segLeft));
   clearInterval(timer); timer = window.setInterval(tick, 1000);
-  saveRun(); keepAwake(true); controls(); draw();
+  big = true; saveRun(); keepAwake(true); controls(); draw();
 }
 function finish(kind: Done['kind']) {
   if (!run) return;
@@ -522,7 +527,7 @@ function finish(kind: Done['kind']) {
   setText('seginfo', msg);
   for (const id of ['skip', 'stop', 'connect', 'hrconnect']) { const b = $(id); if (b.dataset.armed) disarm(b); }
   screenHint('');
-  keepAwake(false); controls(); draw();
+  big = false; keepAwake(false); controls(); draw();
 }
 function startNew() {
   const segS = (+$field('dur').value * 60) / NSEG;
@@ -580,10 +585,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') keepAwake(true); else saveRun();
 });
 addEventListener('pagehide', () => saveRun());
-// Keyboard / Bluetooth remote: Space = start/pause/resume, N = next, Esc = stop (each still needs its confirm tap)
+// Keyboard / Bluetooth remote: Space = start/pause/resume, N = next, Esc = stop (each still needs its confirm tap), F = full screen
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA|BUTTON|SUMMARY)$/.test((e.target as Element).tagName)) return;
-  const b = e.key === ' ' ? $btn('start') : e.key === 'n' || e.key === 'N' ? $btn('skip') : e.key === 'Escape' ? $btn('stop') : null;
+  const b = e.key === ' ' ? $btn('start') : e.key === 'n' || e.key === 'N' ? $btn('skip') : e.key === 'Escape' ? $btn('stop') : e.key === 'f' || e.key === 'F' ? $btn('max') : null;
   if (b && !b.disabled) { e.preventDefault(); b.click(); }
 });
 

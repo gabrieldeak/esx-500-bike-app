@@ -216,8 +216,8 @@ The palette is mostly greys. Two lit colours, LED white and Console Red, do all 
 - **Ink** (`ink`): main text and readout values.
 - **Muted Ink** (`muted-ink`): labels, help text, connection status and the summary lines on cards.
 - **Key Edge** (`key-edge`): the 2px outline of secondary buttons and inputs. At least 3:1 against Panel in both modes.
-- **Track** (`track`): the idle connection dot and the fill of a disabled main key.
-- **Connected Green** (`connected-green`): only for the connection dot when the bike is connected.
+- **Track** (`track`): the fill of a disabled main key.
+- **Connected Green** (`connected-green`): only for the bike and heart status icons while connected (Key Edge otherwise; the heart also fills in).
 
 ### Console screen (always dark, in both modes)
 - **Console Black** (`console-black`): the program screen's background.
@@ -270,6 +270,8 @@ The ride panel is the one part that changes shape per device, so the graph, the 
 - **Phone held sideways (landscape, height 520px or less):** the graph and controls take the left three fifths and the readouts the right two fifths. The graph's height fills the remaining screen, and the tap hint is hidden.
 - **Narrow phones (460px or less):** header button labels drop their last word ("Connect HR", "Next") so nothing wraps. At 500px or less, armed keys read as a short question ("Stop?", "Skip?", "Finish?", "Start?", "Disconnect?").
 
+**Full-screen ride view:** the header (title, bike and strap status, both connect keys) stays at the top and the ride panel fills the rest of the screen; the other cards and the tagline hide, error lines still show. The graph is never taller than it is wide: on iPad and desktop held sideways it spans the full width with the controls under it and all seven readouts in one row below (time left wider, values clamp(28px, 3.4vw, 52px), time left clamp(44px, 5.4vw, 80px)). Upright, the graph is capped at min(50vw, 40dvh) and the readouts stretch into the spare height, larger (iPad values clamp(40px, 7vw, 72px), time left clamp(56px, 10vw, 110px); phone 32px, Target level 38px, time left 46px). A phone held sideways keeps its two columns. It opens on its own when a ride starts or resumes and closes on its own when the ride ends, so the result and Save / share FIT are in view. A 44px outlined key at the screen's top right (expand / collapse icon, F on a keyboard) opens or closes it at any time. It fades in over 0.18s.
+
 Spacing is tight inside groups (6–10px) and wider between them (14px between cards, 16px inside cards). The program grid fills the width with keys at least 130px wide.
 
 ## Elevation & Depth
@@ -281,7 +283,7 @@ The system is flat: no shadows anywhere. Depth comes from three layers of tone: 
 
 ## Shapes
 
-Corners are gently rounded and get rounder as the element gets bigger: level segments at 1.5px, keys, fields and tiles at 8px, the console screen at 10px, and cards at 12px. Outlines are always a full 2px border, in Key Edge or Console Red. The only circle is the 10px connection dot.
+Corners are gently rounded and get rounder as the element gets bigger: level segments at 1.5px, keys, fields and tiles at 8px, the console screen at 10px, and cards at 12px. Outlines are always a full 2px border, in Key Edge or Console Red. The bike and heart status icons are 20px, 2px-stroke line icons.
 
 ## Components
 
@@ -294,7 +296,7 @@ Flat, solid keys, like the console's own buttons.
 - **Disabled:** secondary keys at 40% opacity. A disabled main key turns Track with Muted Ink text, never faded red, and the screen says why ("Connect the bike to start").
 - **Ride controls:** three keys in one grid row (1.2fr 1fr 1fr) at every size. The first is Start (red), then Pause (secondary) while riding, then Resume (red) when paused. Next segment becomes Finish on the last segment; Next also works while paused. Stop sits 12px further away from Next. After a kept ride that isn't saved as FIT yet, Next and Stop give way to a red Save / share FIT key spanning two columns, and Start turns secondary. On mouse-and-keyboard devices a muted line under the keys lists the shortcuts.
 - **Armed:** every action that ends, skips or replaces something needs two taps: Stop, Next/Finish, Disconnect bike or HR strap during a ride, Start over an unsaved ride, Discard, and resuming over an unsaved last ride. The first tap turns the key into "Confirm …" (a short question at 500px or less) filled Console Red with white text for 3 seconds, and its accessible name says to tap again. There are no browser confirm() dialogs. What the second tap will do, when it isn't obvious ("Under a minute: this ride won't be kept.", "The unsaved last ride will be replaced."), shows in the Cue line.
-- **Keyboard / remote:** Space starts, pauses and resumes; N is Next; Esc is Stop. Each still needs its confirming second press.
+- **Keyboard / remote:** Space starts, pauses and resumes; N is Next; Esc is Stop; F opens or closes the full-screen ride view. Each still needs its confirming second press.
 
 ### Readout tiles
 - **Style:** a Canvas tile with 8px corners inset into the ride panel. The small label sits above a bold, fixed-width value.
