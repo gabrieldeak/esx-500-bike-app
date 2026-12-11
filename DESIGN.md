@@ -305,6 +305,7 @@ Flat, solid keys, like the console's own buttons.
 ### Program keys
 - **Style:** Canvas keys with 8px corners and at least 74px tall. The program name sits above a mini step graph drawn in the text colour.
 - **Selected:** a 2px Ink outline, with no fill change. During a ride the grid is replaced by "Programs are locked during a ride."
+- **Program picker:** the program name and its length / levels line at the console screen's top left are one key with a ▾ (44px tall, LED White on the screen). It opens the Choose a program card, unchanged, as a panel over the page (also in full screen) with a Done key and a dimmed backdrop. Tapping a program picks it and closes the panel; changing length or levels keeps it open; Done, Esc or a tap on the backdrop close it. During a ride the ▾ disappears and the name does nothing, as programs are locked. While the on-screen keyboard is up, the panel shrinks to the visible area above it and the box being typed in is scrolled into view; on the page, a box is lifted clear of the keyboard.
 
 ### Cards / Containers
 - **Corner Style:** 12px.
@@ -317,6 +318,7 @@ Flat, solid keys, like the console's own buttons.
 ### Inputs / Fields
 - **Style:** a Canvas fill, Ink text, a 2px Key Edge outline, 8px corners and 44px tall.
 - **Focus:** the shared 3px Console Red focus ring.
+- **Steppers (length and levels):** Length, Easiest level and Hardest level are each one framed control: − key, value, + key, inside one 2px Key Edge outline on Canvas with 2px dividers, 44px tall, under a 13px Muted Ink label. The value is 22px bold and can be typed (Length shows "min" after it, which also focuses the value). The tap that focuses a value selects all of it, so typing replaces it; the fields take digits only and bring up the number keypad. − / + step by 5 minutes or 1 level, snapping to the next multiple (37 → 40), and grey out at the ends of the range (5–180 min, levels 0–23). Typed values preview while valid and are corrected on commit ("Length is 5 to 180 minutes.", "Hardest raised to match Easiest.").
 
 ### Ride states
 - **Before a ride:** the big tile reads "Length" with the planned length in Ink, not red, and Target level shows the first segment's level in Muted Ink. The screen header shows the program, its length and level range (e.g. "P4 20 min · levels 1–10"). With an unfinished ride waiting, the screen previews it instead (ridden segments spent, cursor where it stopped, "Unfinished ride", the time left), the Unfinished ride card above holds the main action, and Start turns secondary.
@@ -325,7 +327,7 @@ Flat, solid keys, like the console's own buttons.
 - **Bike lost:** live readouts show "–" instead of their last values. After 30 seconds the screen's hint line says "Ride saved. Pedal to wake the console, or Stop."
 - **Finished:** the screen keeps the ridden program, with the segments ridden shown spent, and "P4 complete" or "Stopped" in bold. The big tile reads "Ridden" with the time ridden, and the Cue line gives the totals (distance, average power and heart rate, kcal) or "Under a minute · not kept". Live tiles turn Muted Ink. This stays until a new Start or a program or setting change. "Kept" means stored on this device; "saved" is used only for the FIT file.
 - **Last ride card:** says "Kept on this device, not on Garmin yet" or "FIT saved ✓", with tappable links to Garmin Connect's import page and Strava's upload page. Once saved, the main key becomes the secondary "Share again". "Ride P4 again" selects that program. The page never scrolls on its own.
-- **During a ride** the program keys, the workout length and Test a level are disabled, the level fields apply only when committed, and the Last ride card is hidden.
+- **During a ride** the program keys, the length stepper and Test a level are disabled, the level fields apply only when committed, and the Last ride card is hidden.
 
 ### Console Screen with Program Graph (signature component)
 The heart of the app. On the Console Black screen, the program name sits top left and the segment status top right. Below is a stepped bar graph: 16 columns, each a stack of rounded segments, one per real resistance level. Horizontal grid lines mark every 4 levels, and the level number sits above each bar. Ridden columns turn Spent Segment grey, the current column and its number turn Console Red, and a 2px red cursor moves across the current column as time passes. Tapping a column shows its level and time range.

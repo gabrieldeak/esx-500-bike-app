@@ -67,7 +67,36 @@ const store = {
 };
 const savedProg = store.get('prog', 'P4');
 sel = isProgram(savedProg) ? savedProg : 'P4';
-$field('dur').value = store.get('dur', '20');
+const DUR_MIN = 5, DUR_MAX = 180;    // workout length in whole minutes, typed or from the quick buttons
+const durOk = (v: string) => /^\d+$/.test(v) && +v >= DUR_MIN && +v <= DUR_MAX;
+$field('dur').value = durOk(store.get('dur', '20')) ? store.get('dur', '20') : '20';
+// Length and level boxes: digits only, and the tap that focuses a box selects its value so typing replaces it.
+// (Text fields, not number fields: iPad Safari can't select inside a number field.) Registered before the boxes' own input handlers.
+// The on-screen keyboard covers the bottom of the screen without resizing the page (iPad, and Chrome on Android):
+// the program panel is fitted to the visible area above it (--vvt/--vvh) and the box being typed in is scrolled into view.
+const vv = window.visualViewport;
+const keyboardUp = () => !!vv && vv.height < innerHeight - 80;
+function showFocused() {
+  const f = document.activeElement;
+  if (!(f instanceof HTMLInputElement) || !vv || !keyboardUp()) return;
+  f.scrollIntoView({ block: 'nearest' });                     // inside the panel, which already fits above the keyboard
+  const r = f.getBoundingClientRect(), bottom = vv.offsetTop + vv.height - 16;
+  if (r.bottom > bottom) scrollBy(0, r.bottom - bottom);      // on the page: lift it clear of the keyboard
+}
+function fitPanel() {
+  if (!vv) return;
+  const r = document.documentElement.style;
+  r.setProperty('--vvt', vv.offsetTop + 'px'); r.setProperty('--vvh', vv.height + 'px');
+  r.setProperty('--kb', keyboardUp() ? innerHeight - vv.height + 'px' : '0px');   // room under the page to lift a low box above the keyboard
+}
+vv?.addEventListener('resize', () => { fitPanel(); showFocused(); });
+vv?.addEventListener('scroll', fitPanel);
+for (const f of ['dur', 'lo', 'hi'].map((id) => $field(id) as HTMLInputElement)) {
+  let fresh = false;
+  f.addEventListener('focus', () => { fresh = true; f.select(); showFocused(); });   // keyboard already up: moving between boxes
+  f.addEventListener('mouseup', (e) => { if (fresh) { e.preventDefault(); f.select(); } fresh = false; });   // else this tap would drop a caret
+  f.addEventListener('input', () => { const d = f.value.replace(/\D/g, ''); if (d !== f.value) f.value = d; });
+}
 $field('lo').value = store.get('lo', '1');
 $field('hi').value = store.get('hi', '10');
 
@@ -389,6 +418,7 @@ function setBig(on: boolean) {
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && big) { big = false; controls(); } });   // back gesture / Esc
 $btn('max').onclick = () => { setBig(!big); controls(); };
+const stepKeys = Array.from(document.querySelectorAll<HTMLButtonElement>('.step'));   // − / + keys of length and levels
 function controls() {
   const s = $btn('start'), k = $btn('skip'), st = $('stage'), last = !!run && run.seg === NSEG - 1;
   const unsaved = !run && !!done?.kept && !loadRide()?.saved;   // finished ride not yet on Garmin: saving is the "go"
@@ -412,7 +442,12 @@ function controls() {
   st.classList.toggle('max', big); document.body.classList.toggle('max', big);
   $('max').setAttribute('aria-pressed', String(big));
   $field('dur').disabled = !!run;
+  for (const b of stepKeys) {                                 // greyed at the ends of the range
+    const f = $field(b.dataset.for!) as HTMLInputElement, v = +f.value;
+    b.disabled = f.disabled || (+b.dataset.d! < 0 ? v <= +f.min : v >= +f.max);
+  }
   for (const b of progKeys()) b.disabled = !!run;
+  $('pick').setAttribute('aria-disabled', String(!!run));
   $btn('tset').disabled = !deviceId || !!run;                // a test level would override the program mid-ride
   if (deviceId && cur && Date.now() - cur.at > 3000 && !stale) clearReadouts();
   const rec = !!run && !run.paused && !!deviceId && !stale;
@@ -483,7 +518,7 @@ function tick() {
   if (run.segLeft <= 0) {
     run.seg++;
     if (run.seg >= NSEG) { finish('done'); return; }
-    run.segLeft = run.segS; apply(); saveRun();
+    run.segLeft += run.segS; apply(); saveRun();   // carry the fraction: 16 segments rarely divide the length into whole seconds
   }
   if (++run.n % 15 === 0) saveRun();
   setText('tleft', mmss((NSEG - 1 - run.seg) * run.segS + run.segLeft));
@@ -570,7 +605,27 @@ $('grid').onclick = (e) => {
   const b = (e.target as Element).closest<HTMLElement>('.prog');
   if (!b || run) return;
   pickProgram(progOf(b));
+  if (pc.classList.contains('modal')) pc.close();
 };
+// The program name on the screen opens the program card as a panel (programs are locked during a ride)
+const pc = $('progcard') as HTMLDialogElement;
+$btn('pick').onclick = () => {
+  if (run) return;
+  pc.removeAttribute('open');      // not close(): its late close event would undo the panel
+  pc.classList.add('modal'); pc.showModal();
+  progKeys().find((b) => progOf(b) === sel)?.focus();
+};
+pc.addEventListener('close', () => {
+  if (!pc.classList.contains('modal')) return;
+  pc.classList.remove('modal');
+  pc.setAttribute('open', '');      // back inline; show() would move focus and scroll the page
+  $btn('pick').focus({ preventScroll: true });
+});
+$btn('pickdone').onclick = () => pc.close();
+pc.addEventListener('click', (e) => {      // a tap on the dimmed backdrop closes it
+  const r = pc.getBoundingClientRect();
+  if (e.target === pc && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) pc.close();
+});
 // Level range: preview while typing before a ride; validated and applied on commit (never mid-keystroke during a ride)
 function commitLevels() {
   const loF = $field('lo'), hiF = $field('hi');
@@ -588,7 +643,21 @@ for (const id of ['lo', 'hi']) {
   f.addEventListener('input', () => { if (!run && f.value !== '') { store.set(id, f.value); done = null; controls(); draw(); } });
   f.addEventListener('change', commitLevels);
 }
-$field('dur').addEventListener('input', () => { store.set('dur', $field('dur').value); done = null; controls(); draw(); });
+// Length: preview while typing a valid value; checked and corrected on commit; quick buttons set it at once
+function durChanged() { store.set('dur', $field('dur').value); done = null; controls(); draw(); }
+$field('dur').addEventListener('input', () => { if (!run && durOk($field('dur').value)) durChanged(); });
+$field('dur').addEventListener('change', () => {
+  const f = $field('dur'), n = Math.min(DUR_MAX, Math.max(DUR_MIN, Math.round(+f.value) || +store.get('dur', '20')));
+  setText('setmsg', String(n) !== f.value ? `Length is ${DUR_MIN} to ${DUR_MAX} minutes.` : '');
+  f.value = String(n); durChanged();
+});
+// − / + keys: step to the next multiple of the step (37 → 40), then commit through the field's own checks
+for (const b of stepKeys) b.onclick = () => {
+  const f = $field(b.dataset.for!), d = +b.dataset.d!, a = Math.abs(d), v = +f.value || 0;
+  if (f.disabled) return;
+  f.value = String(d > 0 ? Math.floor(v / a) * a + a : Math.ceil(v / a) * a - a);
+  f.dispatchEvent(new Event('change'));
+};
 document.addEventListener('visibilitychange', () => {
   if (!run) return;
   if (document.visibilityState === 'visible') keepAwake(true); else saveRun();

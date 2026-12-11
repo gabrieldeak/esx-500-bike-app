@@ -16,7 +16,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#e9ecef,#121417);--panel:light-dark(#fff,#1d2125);--ink:light-dark(#111,#eef1f3);--mute:light-dark(#5a6168,#98a1a9);--red:#e1251b;--dim:light-dark(#cfd4d9,#30363c);--edge:light-dark(#80878e,#6b737b);--warn:light-dark(#9a5b00,#f0b429);--ok:light-dark(#0a7a3d,#4fd48a)}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+body{padding-bottom:var(--kb,0px);margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
 main{max-width:1000px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 h1{font-size:28px;line-height:1.1;margin:0}h2{font-size:18px;margin:0 0 10px}
 .mute{color:var(--mute)}.card{background:var(--panel);border-radius:12px;padding:16px;margin:14px 0}
@@ -75,13 +75,16 @@ label{display:inline-flex;gap:8px;align-items:center}
 .stat span{font-size:13px;color:var(--mute)}
 .big{grid-column:1/-1}.big b{font-size:clamp(30px,4.6vw,60px)}
 #peek{min-height:22px;font-size:14px;color:#98a1a9;margin-top:6px}
-.shead{display:flex;align-items:center;gap:10px;margin-bottom:6px}.shead #seginfo{margin-left:auto}
+.shead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.pickkey{display:flex;align-items:baseline;gap:6px;min-width:0;padding:0 10px 0 6px;margin-left:-6px;background:transparent;color:#f2f4f5;text-align:left;border:2px solid transparent}
+.pickkey #pmeta{font-weight:400}.pickkey .chev{width:18px;height:18px;flex:none;align-self:center;color:#98a1a9}
+.pickkey[aria-disabled=true]{cursor:default}.pickkey[aria-disabled=true] .chev{display:none}   /* locked during a ride */.shead #seginfo{margin-left:auto}
 .iconkey{flex:none;width:44px;padding:0;display:grid;place-items:center;background:transparent;color:#f2f4f5;border:2px solid #6d757c}
 .iconkey svg{width:20px;height:20px}.iconkey .out,.stage.max .iconkey .in{display:none}.stage.max .iconkey .out{display:block}
 /* Full-screen ride view: the header stays, the ride panel fills the rest of the screen, the other cards hide */
 body.max{overflow:hidden}
 body.max main{max-width:none;height:100dvh;display:flex;flex-direction:column;padding-bottom:max(12px,env(safe-area-inset-bottom))}
-body.max main>:not(.top,#bikemsg,#hrmsg,#stage,style),body.max .top .tag,body.max .alert:empty{display:none}
+body.max main>:not(.top,#bikemsg,#hrmsg,#stage,#progcard.modal,style),body.max .top .tag,body.max .alert:empty{display:none}
 .card.stage.max{flex:1;min-height:0;margin:12px 0 0;grid-template-rows:minmax(0,1fr);animation:maxin .18s ease-out}   /* .card.stage.max outranks the phone .card.stage margins */
 @keyframes maxin{from{opacity:0}}
 .stage.max .left{display:flex;flex-direction:column;min-height:0}
@@ -173,7 +176,7 @@ body.max main>:not(.top,#bikemsg,#hrmsg,#stage,style),body.max .top .tag,body.ma
   <h2 class="vh">Ride</h2>
   <div class="left">
     <div class="screen">
-      <div class="shead"><div><b id="pname">P4</b> <span id="pmeta"></span></div><span id="seginfo" aria-live="polite">Ready</span>
+      <div class="shead"><button id="pick" class="pickkey" aria-haspopup="dialog"><span class="vh">Change program: </span><b id="pname">P4</b> <span id="pmeta"></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span id="seginfo" aria-live="polite">Ready</span>
         <button id="max" class="iconkey" aria-label="Full screen ride view" title="Full screen (F)" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="in" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="out" d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/></svg></button></div>
       <div class="fig"><svg id="prof" role="img" tabindex="0" aria-label="Program profile in resistance levels"></svg></div>
       <div id="peek" aria-live="polite">Tap a bar to see its level and time.</div>
@@ -213,21 +216,36 @@ body.max main>:not(.top,#bikemsg,#hrmsg,#stage,style),body.max .top .tag,body.ma
 .prog svg{width:100%;height:34px}
 .prog:disabled{opacity:.4}
 .locked,body.riding #grid,body.riding .shapes{display:none}body.riding .locked{display:block}
+dialog.card{position:static;display:block;width:auto;height:auto;max-width:none;max-height:none;margin:14px 0;border:0;color:inherit}
+.steppers{display:flex;flex-wrap:wrap;gap:12px 24px}
+.stepper{display:flex;flex-direction:column;gap:4px}.slabel{font-size:13px;color:var(--mute)}
+/* − value + in one framed key, like the console's own level keys; the value can also be typed */
+.sbox{display:inline-flex;align-items:center;border:2px solid var(--edge);border-radius:8px;background:var(--bg)}
+.sbox .step{border:0;min-width:52px;padding:0;font-size:24px;font-weight:500;color:var(--ink);background:transparent}
+.sbox .step:first-child{border-right:2px solid var(--edge);border-radius:6px 0 0 6px}.sbox .step:last-child{border-left:2px solid var(--edge);border-radius:0 6px 6px 0}
+.sbox input{border:0;border-radius:0;background:transparent;width:3.6ch;padding:0;text-align:center;font:700 22px system-ui,-apple-system,sans-serif}
+.sbox .unit{align-self:stretch;color:var(--mute);font-size:14px;padding:0 8px 0 0;cursor:text}   /* tapping "min" also edits the value */
+.pickhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.pickhead h2{margin:0}
+#pickdone{display:none}
+/* opened from the program name on the screen: the same card as a panel over the page */
+/* centred in the visible area, which shrinks while the on-screen keyboard is up (--vvt / --vvh from visualViewport) */
+#progcard.modal{position:fixed;inset:calc(var(--vvt,0px) + var(--vvh,100dvh) / 2) 0 auto;transform:translateY(-50%);margin:0 auto;width:min(760px,calc(100% - 24px));height:fit-content;max-height:calc(var(--vvh,100dvh) - 24px);overflow:auto}
+#progcard.modal #pickdone{display:block}#progcard::backdrop{background:rgb(0 0 0 / .6)}
 </style>
-<div class="card">
-  <h2>Choose a program</h2>
+<dialog class="card" id="progcard" open aria-labelledby="pickh">
+  <div class="pickhead"><h2 id="pickh">Choose a program</h2><button id="pickdone" class="sec">Done</button></div>
   <div class="grid" id="grid"></div>
   <p class="mute locked" style="margin:0">Programs are locked during a ride.</p>
   <p class="mute shapes" style="font-size:14px;margin:10px 0 0">Shapes are copied by eye from the console's printed icons, so exact steps may differ slightly from the originals.</p>
   <h2 style="margin-top:18px">Length and levels</h2>
-  <div class="row">
-    <label>Workout length <select id="dur"><option value="10">10 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select></label>
-    <label>Easiest level <input id="lo" type="number" inputmode="numeric" min="0" max="23" style="width:80px"></label>
-    <label>Hardest level <input id="hi" type="number" inputmode="numeric" min="0" max="23" style="width:80px"></label>
+  <div class="steppers">
+    <div class="stepper"><span class="slabel" id="durl">Length</span><div class="sbox"><button class="sec step" data-for="dur" data-d="-5" aria-label="5 minutes less">−</button><input id="dur" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" min="5" max="180" step="1" aria-labelledby="durl"><label class="unit" for="dur">min</label><button class="sec step" data-for="dur" data-d="5" aria-label="5 minutes more">+</button></div></div>
+    <div class="stepper"><span class="slabel" id="lol">Easiest level</span><div class="sbox"><button class="sec step" data-for="lo" data-d="-1" aria-label="Easiest level down">−</button><input id="lo" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" min="0" max="23" step="1" aria-labelledby="lol"><button class="sec step" data-for="lo" data-d="1" aria-label="Easiest level up">+</button></div></div>
+    <div class="stepper"><span class="slabel" id="hil">Hardest level</span><div class="sbox"><button class="sec step" data-for="hi" data-d="-1" aria-label="Hardest level down">−</button><input id="hi" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" min="0" max="23" step="1" aria-labelledby="hil"><button class="sec step" data-for="hi" data-d="1" aria-label="Hardest level up">+</button></div></div>
   </div>
   <p class="mute" style="margin:10px 0 0">The program's lowest bars ride at Easiest, its tallest at Hardest (bike levels 0–23).</p>
   <p id="setmsg" role="status" class="alert" style="margin:6px 0 0"></p>
-</div>
+</dialog>
 
 <details class="card"><summary><b>Bike check</b></summary>
   <h2 style="margin-top:12px">Test a level</h2>
