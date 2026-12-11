@@ -156,6 +156,10 @@ body.max main>:not(.top,#bikemsg,#hrmsg,#stage,style),body.max .top .tag,body.ma
   .stat b{font-size:22px}.stat span{font-size:12px}
   .big b{font-size:26px}#nextinfo{flex-basis:100%;font-size:15px}
   .card.stage.max{grid-template-columns:minmax(0,1fr) clamp(210px,28%,260px);grid-template-rows:minmax(0,1fr)}
+  /* full screen: two columns of taller tiles, from the top of the graph to the bottom of the ride keys */
+  .stage.max .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .stage.max .stat:not(.big){flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:center}
+  .stage.max .stat b{font-size:24px}.stage.max .big b{font-size:28px}
   .stage.max .screen,.stage.max .screen .fig{flex:1}.stage.max .screen .fig{height:auto}
 }
 @media(min-width:721px) and (orientation:landscape) and (min-height:521px){
