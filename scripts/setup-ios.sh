@@ -24,6 +24,13 @@ echo "4/5 Adding the Bluetooth permission text…"
 /usr/libexec/PlistBuddy -c "Delete :NSBluetoothAlwaysUsageDescription" "$PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :NSBluetoothAlwaysUsageDescription string 'ESX 500 uses Bluetooth to connect to your exercise bike and set its resistance.'" "$PLIST"
 
+echo "    Hiding the status bar (full screen)…"
+for KEY in UIStatusBarHidden UIViewControllerBasedStatusBarAppearance; do
+  /usr/libexec/PlistBuddy -c "Delete :$KEY" "$PLIST" 2>/dev/null || true
+done
+/usr/libexec/PlistBuddy -c "Add :UIStatusBarHidden bool true" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool false" "$PLIST"
+
 echo "    Setting the app icon (optional step)…"
 npx --yes @capacitor/assets@4 generate --ios || echo "    (icon step skipped — the app still works)"
 
