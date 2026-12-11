@@ -5,7 +5,7 @@
   "scripts": {
     "build": "tsc && esbuild src/main.ts --bundle --format=iife --target=es2020,safari15 --minify --outfile=www/app.js",
     "ios:setup": "bash scripts/setup-ios.sh",
-    "ios:update": "npm run build && npx cap sync ios && npx cap open ios",
+    "ios:update": "npm run build && npx cap run ios",
     "serve": "npx --yes http-server www -p 8080 -c-1",
     "test": "tsc && node --test",
     "typecheck": "tsc"
@@ -14,7 +14,9 @@
     "@capacitor-community/bluetooth-le": "^8.4.0",
     "@capacitor/android": "^8.6.3",
     "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
     "@capacitor/ios": "^8.6.3",
+    "@capacitor/share": "^8.0.3",
     "@garmin/fitsdk": "^21.223.0"
   },
   "devDependencies": {

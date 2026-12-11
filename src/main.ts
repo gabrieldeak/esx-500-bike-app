@@ -3,6 +3,8 @@
 // Web Bluetooth in Chrome / Bluefy.
 import { BleClient } from '@capacitor-community/bluetooth-le';
 import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { buildFit, type Ride, type RideEvent, type Sample } from './fit.ts';
 
 // Every id used here is in www/index.html, so lookups never come back empty.
@@ -651,7 +653,17 @@ async function saveFit() {
   const r = loadRide(); if (!r) return;
   const name = 'esx500-' + new Date(r.start).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.fit';
   try {
-    const file = new File([buildFit(r) as BlobPart], name, { type: 'application/octet-stream' });
+    const bytes = buildFit(r);
+    if (Capacitor.isNativePlatform()) {
+      // the app's WebView can't download files, so write it and open the system share sheet
+      let b64 = ''; for (const b of bytes) b64 += String.fromCharCode(b);
+      const { uri } = await Filesystem.writeFile({ path: name, data: btoa(b64), directory: Directory.Cache });
+      try { await Share.share({ title: r.name, files: [uri] }); }
+      catch (e) { if (/cancel/i.test(errMsg(e))) return; throw e; }   // cancelled: the ride stays unsaved
+      r.saved = true; putRide(r); rideMsg(''); controls();
+      return;
+    }
+    const file = new File([bytes as BlobPart], name, { type: 'application/octet-stream' });
     let shared = false;
     if (navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], title: r.name }); shared = true; }

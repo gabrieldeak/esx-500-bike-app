@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-command -v xcodebuild >/dev/null || { echo "Xcode is needed: install it from the Mac App Store, open it once, then rerun."; exit 1; }
+# xcodebuild -version fails when only the Command Line Tools are installed (their xcodebuild is a stub)
+xcodebuild -version >/dev/null 2>&1 || { echo "Xcode is needed: install it from the Mac App Store, open it once, then run: sudo xcode-select -s /Applications/Xcode.app — then rerun."; exit 1; }
 
 echo "1/5 Installing packages…"
 npm install
@@ -40,5 +41,5 @@ In Xcode:
   5. First time only, on the iPad: Settings > Privacy & Security > Developer Mode on (it restarts),
      then Settings > General > VPN & Device Management > trust your Apple ID.
 
-Every 7 days: plug the iPad in, run `npm run ios:update`, press ▶ again.
+Every 7 days: plug the iPad in, run `npm run ios:update`, pick the iPad from the list (no Xcode window needed).
 MSG

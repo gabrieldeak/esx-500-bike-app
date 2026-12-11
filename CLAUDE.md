@@ -27,6 +27,7 @@ the target level (0..23).
   graph in real levels, readouts.
 - The program shapes in `P` in `src/main.ts` were copied by eye from the console's printed icons (16 segments, intensity 1..8).
   The intensity is mapped linearly onto the Easiest..Hardest range.
+- iPad app first built and installed 2026-12-11 (Xcode 27.2, iPad Pro 11" 3rd gen); not yet tested on the bike.
 - The bike's real top level isn't confirmed yet. The owner tests it with "Test a level".
 
 ## Heart rate strap (built 2026-12-06, not yet tested with the owner's Garmin HRM 200)
@@ -50,5 +51,5 @@ individuals. Owner steps: `docs/activity-sync.md`. The FIT SDK grows `www/app.js
   load the app offers Resume ride / Keep what was recorded / Discard. Closed time counts as a pause in the file.
 - **Ride safety:** Stop, Next/Finish, mid-ride Disconnect, Discard and anything that replaces an unsaved ride need two taps (3 s window, no confirm() dialogs). Readouts blank while the bike is lost. A bike dropout pauses the ride ("bike" reason) and
   reconnects every 3 s, resuming on success. Disconnecting the bike mid-ride pauses.
-- **Share:** `navigator.share({files})`, falling back to a download. On iPad, add `@capacitor/filesystem` +
-  `@capacitor/share` only if `navigator.share` fails inside the app.
+- **Share:** in the browser, `navigator.share({files})`, falling back to a download. In the native app (whose WebView
+  can't download), the file is written with `@capacitor/filesystem` and shared with `@capacitor/share`; cancelling leaves the ride unsaved.
