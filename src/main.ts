@@ -379,7 +379,16 @@ function screenHint(t: string) {
 
 // ---- Workout ----
 let big = false;   // full-screen ride view: opens on Start/Resume, closes when the ride ends
-$btn('max').onclick = () => { big = !big; controls(); };
+function setBig(on: boolean) {
+  big = on;
+  // In a browser also take the device's real full screen (hides Android's bars); needs a tap, so it may be refused.
+  // The iPad app hides its status bar itself.
+  if (Capacitor.isNativePlatform()) return;
+  if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {});
+  else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && big) { big = false; controls(); } });   // back gesture / Esc
+$btn('max').onclick = () => { setBig(!big); controls(); };
 function controls() {
   const s = $btn('start'), k = $btn('skip'), st = $('stage'), last = !!run && run.seg === NSEG - 1;
   const unsaved = !run && !!done?.kept && !loadRide()?.saved;   // finished ride not yet on Garmin: saving is the "go"
@@ -515,7 +524,7 @@ function go(r: Run) {                         // start or resume a run
   level = -1; apply();
   setText('tleft', mmss((NSEG - 1 - r.seg) * r.segS + r.segLeft));
   clearInterval(timer); timer = window.setInterval(tick, 1000);
-  big = true; saveRun(); keepAwake(true); controls(); draw();
+  setBig(true); saveRun(); keepAwake(true); controls(); draw();
 }
 function finish(kind: Done['kind']) {
   if (!run) return;
@@ -527,7 +536,7 @@ function finish(kind: Done['kind']) {
   setText('seginfo', msg);
   for (const id of ['skip', 'stop', 'connect', 'hrconnect']) { const b = $(id); if (b.dataset.armed) disarm(b); }
   screenHint('');
-  big = false; keepAwake(false); controls(); draw();
+  setBig(false); keepAwake(false); controls(); draw();
 }
 function startNew() {
   const segS = (+$field('dur').value * 60) / NSEG;
