@@ -69,7 +69,7 @@ and opens Xcode. Then:
 5. First time only, on the iPad: turn on Settings → Privacy & Security → Developer Mode (the iPad restarts).
    Then trust your Apple ID under Settings → General → VPN & Device Management.
 
-**Every 7 days** the free signing expires. Plug the iPad in, run `npm run ios:update` and pick the iPad from the list. It builds and installs without opening Xcode.
+**Every 7 days** the free signing expires. Plug the iPad in and double-click `scripts/update-ipad.command` (or a link to it on the Desktop): it finds the iPad, builds and installs without opening Xcode. From a terminal, `npm run ios:update` does the same and lets you pick the device.
 
 Keep the app on screen during a workout. iPadOS pauses apps in the background, which would stop the program timer.
 
