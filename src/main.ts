@@ -28,19 +28,17 @@ type Program = keyof typeof P;
 const isProgram = (p: unknown): p is Program => typeof p === 'string' && p in P;
 const NSEG = 16;
 
-// ---- Bike protocol (Sportstech EW-BK, as used by qdomyos-zwift) ----
+// ---- Bike protocol (Sportstech EW-BK, as the official e-Health app speaks it; see docs/protocol.md) ----
 const SVC = '0000fff0-0000-1000-8000-00805f9b34fb';
 const RX  = '0000fff1-0000-1000-8000-00805f9b34fb';
 const TX  = '0000fff2-0000-1000-8000-00805f9b34fb';
 const INIT = [
-  [0xf2,0xc0,0x00,0],
-  [0xf2,0xc1,0x05,0x01,0xff,0xff,0xff,0xff,0],
-  [0xf2,0xc4,0x0d,0,0,0,0,0,0,0,0,0,0,0xff,0xff,0xff,0],
-  [0xf2,0xc3,0x07,0x01,0,0,0,0,0xff,0xff,0],
+  [0xf2,0xc1,0x00,0],              // device info (the bike answers d1)
+  [0xf2,0xc3,0x07,0x01,0,0,0,0,0,0,0],   // start
 ];
 const frame = (b: number[]) => { const a = Uint8Array.from(b); a[a.length-1] = b.slice(0,-1).reduce((x,y)=>x+y,0) & 255; return a; };
 const hx = (a: Uint8Array) => Array.from(a, (b) => b.toString(16).padStart(2,'0')).join(' ');
-const clampLvl = (n: unknown) => Math.max(0, Math.min(23, Math.round(Number(n) || 0)));
+const clampLvl = (n: unknown) => Math.max(1, Math.min(32, Math.round(Number(n) || 0)));   // e-Health's range
 
 /** A ride in progress. Saved to localStorage as-is, so it survives a reload. */
 interface Rec { start: number; samples: Sample[]; events: RideEvent[]; d: number; kcal0: number | null; kcal: number }
@@ -53,7 +51,8 @@ interface Reading { at: number; p: number; c: number; s: number; h: number; kcal
 /** Finished-ride view, shown until the next Start or a setup change. */
 interface Done { prog: Program; ridden: string; kept: boolean; kind: 'done' | 'stopped'; msg: string; seg: number }
 
-let deviceId: string | null = null, busy = false, level = 0, mode = 1;
+let deviceId: string | null = null, busy = false, level = 1;
+let sentLvl = -1, sentAt = 0, bikeLvl = -1;   // last level sent, when, and what the bike reports
 let poll: number | undefined, timer: number | undefined, wake: WakeLockSentinel | null = null;
 let sel: Program = 'P4', run: Run | null = null;
 let cur: Reading | null = null;
@@ -113,7 +112,16 @@ async function send(bytes: number[], quiet = false) {
     if (!quiet) log('>> ' + hx(f));
   } catch (e) { log('write failed: ' + errMsg(e)); }
 }
-const pollFrame = () => [0xf2,0xc3,0x07,mode,clampLvl(level),0,0,0,0xff,0xff,0];
+// Like e-Health: the set-level command (mode 04) once per change, plain status requests (mode 00) in between.
+// Re-sending it nonstop kept the brake from reaching the level. It is repeated only if the bike hasn't taken it after 2 s.
+function pollFrame() {
+  const now = Date.now();
+  if (level !== sentLvl || (bikeLvl !== level && now - sentAt > 2000)) {
+    sentLvl = level; sentAt = now; log('set level ' + level);
+    return [0xf2,0xc3,0x07,0x04,clampLvl(level),0,0,0,0,0,0];
+  }
+  return [0xf2,0xc3,0x07,0,0,0,0,0,0,0,0];
+}
 
 // ---- Can this browser use Bluetooth? ----
 // Web Bluetooth is missing in Firefox and iOS Safari, off by default in Brave, and blocked when the phone's
@@ -164,7 +172,7 @@ let misSince = 0;
 function onPacket(dv: DataView) {
   const v = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
   if (v.length !== 20) { log('<< ' + hx(v)); return; }
-  stale = false;
+  stale = false; bikeLvl = v[15];
   setText('spd', (((v[12] << 8) | v[13]) / 10).toFixed(1));
   setText('pow', (v[9] << 8) | v[10]);
   const h = hrNow(v[11]);
@@ -191,15 +199,14 @@ async function bikeStart() {
   try {
     deviceId = bikeDev.id;
     await BleClient.startNotifications(deviceId, SVC, RX, onPacket);
-    mode = 1;
     for (const b of INIT) { await send(b); await sleep(300); }
-    mode = 4;
-    if (!run) level = 0;
+    sentLvl = -1; bikeLvl = -1;      // (re)connected: send the level afresh
+    if (!run) level = 1;
     clearInterval(poll);
     poll = window.setInterval(async () => {
       if (busy || !deviceId) return;
       busy = true; await send(pollFrame(), true); busy = false;
-    }, 250);
+    }, 500);
   } catch (e) { bikeDown(); throw e; }
   bikeMsg(''); screenHint('');
   setConn(true, 'Bike connected'); log('connected to ' + bikeDev.name);
@@ -635,7 +642,7 @@ pc.addEventListener('click', (e) => {      // a tap on the dimmed backdrop close
 function commitLevels() {
   const loF = $field('lo'), hiF = $field('hi');
   const lo = clampLvl(loF.value); let hi = clampLvl(hiF.value), note = '';
-  if (String(lo) !== loF.value || String(hi) !== hiF.value) note = 'Levels go from 0 to 23.';
+  if (String(lo) !== loF.value || String(hi) !== hiF.value) note = 'Levels go from 1 to 32.';
   if (hi < lo) { hi = lo; note = 'Hardest raised to match Easiest.'; }
   loF.value = String(lo); hiF.value = String(hi); setText('setmsg', note);
   store.set('lo', lo); store.set('hi', hi);

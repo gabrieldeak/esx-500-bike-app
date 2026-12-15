@@ -240,17 +240,17 @@ dialog.card{position:static;display:block;width:auto;height:auto;max-width:none;
   <h2 style="margin-top:18px">Length and levels</h2>
   <div class="steppers">
     <div class="stepper"><span class="slabel" id="durl">Length</span><div class="sbox"><button class="sec step" data-for="dur" data-d="-5" aria-label="5 minutes less">−</button><input id="dur" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" min="5" max="180" step="1" aria-labelledby="durl"><label class="unit" for="dur">min</label><button class="sec step" data-for="dur" data-d="5" aria-label="5 minutes more">+</button></div></div>
-    <div class="stepper"><span class="slabel" id="lol">Easiest level</span><div class="sbox"><button class="sec step" data-for="lo" data-d="-1" aria-label="Easiest level down">−</button><input id="lo" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" min="0" max="23" step="1" aria-labelledby="lol"><button class="sec step" data-for="lo" data-d="1" aria-label="Easiest level up">+</button></div></div>
-    <div class="stepper"><span class="slabel" id="hil">Hardest level</span><div class="sbox"><button class="sec step" data-for="hi" data-d="-1" aria-label="Hardest level down">−</button><input id="hi" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" min="0" max="23" step="1" aria-labelledby="hil"><button class="sec step" data-for="hi" data-d="1" aria-label="Hardest level up">+</button></div></div>
+    <div class="stepper"><span class="slabel" id="lol">Easiest level</span><div class="sbox"><button class="sec step" data-for="lo" data-d="-1" aria-label="Easiest level down">−</button><input id="lo" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" min="1" max="32" step="1" aria-labelledby="lol"><button class="sec step" data-for="lo" data-d="1" aria-label="Easiest level up">+</button></div></div>
+    <div class="stepper"><span class="slabel" id="hil">Hardest level</span><div class="sbox"><button class="sec step" data-for="hi" data-d="-1" aria-label="Hardest level down">−</button><input id="hi" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" min="1" max="32" step="1" aria-labelledby="hil"><button class="sec step" data-for="hi" data-d="1" aria-label="Hardest level up">+</button></div></div>
   </div>
-  <p class="mute" style="margin:10px 0 0">The program's lowest bars ride at Easiest, its tallest at Hardest (bike levels 0–23).</p>
+  <p class="mute" style="margin:10px 0 0">The program's lowest bars ride at Easiest, its tallest at Hardest (bike levels 1–32).</p>
   <p id="setmsg" role="status" class="alert" style="margin:6px 0 0"></p>
 </dialog>
 
 <details class="card"><summary><b>Bike check</b></summary>
   <h2 style="margin-top:12px">Test a level</h2>
   <p class="mute" style="margin-top:0">Pedal, set a level and check that the console follows it. If the bike stays at another level, the Level readout says "Bike at …" after 5 s. Not available during a ride.</p>
-  <div class="row"><input id="tl" type="number" inputmode="numeric" min="0" max="23" value="3" style="width:80px" aria-label="Level to test"><button id="tset" class="sec" disabled>Set level</button></div>
+  <div class="row"><input id="tl" type="number" inputmode="numeric" min="1" max="32" value="3" style="width:80px" aria-label="Level to test"><button id="tset" class="sec" disabled>Set level</button></div>
   <h2 style="margin-top:18px">Bluetooth log</h2>
   <pre id="log" style="font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:260px;overflow:auto;margin:0"></pre>
 </details>

@@ -13,24 +13,22 @@
 
 `F2 <cmd> <len> <payload…> <checksum>`. The checksum is the sum of every earlier byte, AND 0xFF.
 
-## Sequence (from qdomyos-zwift `src/devices/sportstechbike/sportstechbike.cpp`)
-
-Start-up (send each frame and wait up to about 300 ms for a reply):
+## Sequence (captured from the official e-Health app, 2026-12-15, Android HCI snoop log)
 
 ```
-f2 c0 00 b2
-f2 c1 05 01 ff ff ff ff b5
-f2 c4 0d 00 00 00 00 00 00 00 00 00 00 ff ff ff c0
-f2 c3 07 01 00 00 00 00 ff ff bb
+f2 c1 00 b3                          device info request; the bike answers d1 (below)
+f2 c3 07 01 00 00 00 00 00 00 bd     start          (02 = pause/stop)
+f2 c3 07 04 LL 00 00 00 00 00 CS     set level LL, sent ONCE per change; the bike reports it within ~70 ms
+f2 c3 07 00 00 00 00 00 00 00 bc     plain status request, ~1–2 per second; the bike answers with a d3 data packet
 ```
 
-Status request with target resistance (QZ sends it every 200 ms; this app every 250 ms):
+Device info reply seen: `f2 d1 0c 01 01 18 00 00 20 00 00 00 00 00 00 09`. 0x20 = 32 matches e-Health's top level;
+0x18 = 24 is unknown. e-Health offers levels 1–32 and the bike reports 1 as its lowest.
 
-```
-f2 c3 07 04 RR 00 00 00 ff ff CS     RR = level 0..23, CS = checksum
-```
-
-Byte 3 looks like a mode: 01 during start-up, 04 while running.
+The app first used qdomyos-zwift's sequence (`c0`, `c1 05 01 ff ff ff ff`, `c4 …`, then `c3 07 04 LL … ff ff` every 200 ms).
+The bike showed the level but the brake barely changed: level 8 in e-Health felt harder than 10 in this app.
+Re-sending the set-level command nonstop is the suspected cause, so the app now copies e-Health
+(and repeats the command only if the bike hasn't reported the level after 2 s).
 
 ## Data packet on fff1 (20 bytes)
 

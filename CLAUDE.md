@@ -18,8 +18,9 @@ and develops on a Mac with Xcode and Android Studio.
 ## Bike protocol
 
 See `docs/protocol.md`. In short: service FFF0, write FFF2, notify FFF1, frames start F2 and end
-with a sum checksum. The start-up sequence is followed by status requests every 250 ms that carry
-the target level (0..23).
+with a sum checksum. Copied from the official e-Health app (HCI snoop capture, 2026-12-15): after start-up, a plain
+status request every 500 ms and the set-level command (levels 1..32) only once per change. Sending the level
+nonstop, as qdomyos-zwift does, left the brake far too light.
 
 ## Status
 

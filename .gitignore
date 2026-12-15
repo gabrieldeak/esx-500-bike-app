@@ -17,3 +17,4 @@ www/app.js
 .vscode/
 .idea/
 *.log
+resources/
