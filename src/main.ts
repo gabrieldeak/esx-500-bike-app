@@ -131,11 +131,16 @@ async function btProblem(): Promise<string> {
   return isBrave ? BRAVE_TIP
     : 'This browser reports Bluetooth as off. Turn on Bluetooth (and Location on Android), and allow the browser "Nearby devices" in Android settings.';
 }
+let nativeInit: Promise<void> | null = null;
 async function bleInit() {
   const problem = await btProblem();
   if (problem) log('bluetooth check: ' + problem);
-  // on the web the plugin's initialize is only the getAvailability check above, so it's skipped there
-  if (Capacitor.isNativePlatform()) await BleClient.initialize({ androidNeverForLocation: true });
+  // on the web the plugin's initialize is only the getAvailability check above, so it's skipped there.
+  // Once only: on iOS each initialize replaces the plugin's Bluetooth manager, which drops the bike.
+  if (Capacitor.isNativePlatform()) {
+    nativeInit ??= BleClient.initialize({ androidNeverForLocation: true }).catch((e) => { nativeInit = null; throw e; });
+    await nativeInit;
+  }
   return problem;
 }
 const narrow = () => matchMedia('(max-width:500px)').matches;
@@ -256,7 +261,7 @@ async function connect() {
 // ---- Heart rate strap (standard Heart Rate service, e.g. Garmin HRM 200) ----
 const HRS = '0000180d-0000-1000-8000-00805f9b34fb';
 const HRM = '00002a37-0000-1000-8000-00805f9b34fb';
-const HR_TIP = 'Strap not found. Wet the pads, close other fitness apps and turn off Bluetooth on other devices that used it.';
+const HR_TIP = 'Wet the pads, close other fitness apps and turn off Bluetooth on other devices that used it.';
 let hrDev: string | null = null, hrUp = false, hrWanted = false, strapHr = 0, strapAt = 0;
 // Strap value while it is fresh, otherwise the bike's hand-grip value.
 const hrNow = (bikeHr: number) => (Date.now() - strapAt < 3000 ? strapHr : bikeHr);
@@ -315,7 +320,7 @@ $btn('hrconnect').onclick = async () => {
     hrWanted = false; hrUp = false;
     if (hrDev) { try { await BleClient.disconnect(hrDev); } catch {} }
     const msg = errMsg(e);
-    const tip = problem || (/cancel/i.test(msg) ? '' : HR_TIP);
+    const tip = problem || (/cancel/i.test(msg) ? '' : `Couldn't connect to the strap (${msg}). ` + HR_TIP);
     showHr(tip, !!tip);
     log('HR strap failed: ' + msg);
   }
