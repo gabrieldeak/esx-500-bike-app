@@ -155,9 +155,9 @@ function setConn(on: boolean, text: string) {
 let stale = true;
 const tile = (id: string) => $(id).parentElement as HTMLElement;
 function clearReadouts() {
-  for (const id of ['blev', 'cad', 'pow', 'spd']) setText(id, '–');
+  for (const id of ['cad', 'pow', 'spd']) setText(id, '–');
   if (Date.now() - strapAt >= 3000) { setText('hr', '–'); setText('hrsrc', ''); }
-  tile('blev').classList.remove('warn'); setText('blevnote', '');
+  tile('tlev').classList.remove('warn'); setText('blevnote', '');
   stale = true;
 }
 let misSince = 0;
@@ -170,15 +170,14 @@ function onPacket(dv: DataView) {
   const h = hrNow(v[11]);
   setText('hr', h || '–');
   setText('hrsrc', Date.now() - strapAt < 3000 ? ' · strap' : v[11] ? ' · grips' : '');
-  setText('blev', v[15]);
   setText('cad', v[17]);
   cur = { at: Date.now(), p: (v[9] << 8) | v[10], c: v[17], s: ((v[12] << 8) | v[13]) / 10, h, kcal: (v[7] << 8) | v[8] };
-  // Bike level not following the target for 5 s during a ride: flag it
-  const off = !!run && !run.paused && v[15] !== level;
+  // The bike's own level shows only when it hasn't followed the target for 5 s (during a ride or a level test)
+  const off = (run ? !run.paused : tested) && v[15] !== level;
   if (!off) misSince = 0; else if (!misSince) misSince = Date.now();
   const warn = off && Date.now() - misSince > 5000;
-  tile('blev').classList.toggle('warn', warn);
-  setText('blevnote', warn ? 'Not following' : '');
+  tile('tlev').classList.toggle('warn', warn);
+  setText('blevnote', warn ? 'Bike at ' + v[15] : '');
 }
 
 // The bike: bikeWanted = the owner wants it connected; a drop while wanted pauses the ride and reconnects.
@@ -261,7 +260,7 @@ async function connect() {
 // ---- Heart rate strap (standard Heart Rate service, e.g. Garmin HRM 200) ----
 const HRS = '0000180d-0000-1000-8000-00805f9b34fb';
 const HRM = '00002a37-0000-1000-8000-00805f9b34fb';
-const HR_TIP = 'Wet the pads, close other fitness apps and turn off Bluetooth on other devices that used it.';
+const HR_TIP = 'Garmin HRM 200: press its button twice so its light blinks 3 times (not 2), then try again. Otherwise: wet the pads, close other fitness apps and turn off Bluetooth on other devices that used it.';
 let hrDev: string | null = null, hrUp = false, hrWanted = false, strapHr = 0, strapAt = 0;
 // Strap value while it is fresh, otherwise the bike's hand-grip value.
 const hrNow = (bikeHr: number) => (Date.now() - strapAt < 3000 ? strapHr : bikeHr);
@@ -507,7 +506,7 @@ function apply() {
   const prev = level;
   level = lvlFor(P[run.prog][run.seg]);
   setText('tlev', level);
-  if (prev !== level) {                       // flag the resistance change on the Target tile for 3 s
+  if (prev !== level) {                       // flag the resistance change on the Level tile for 3 s
     const t = tile('tlev'); t.classList.add('chg');
     clearTimeout(chgTimer); chgTimer = window.setTimeout(() => t.classList.remove('chg'), 3000);
     if (prev >= 0 && !run.paused) navigator.vibrate?.(200);
@@ -560,6 +559,7 @@ function pickProgram(p: Program) {
 }
 function go(r: Run) {                         // start or resume a run
   done = null; tested = false; screenHint(''); run = r; sel = r.prog;
+  setText('dist', (r.rec.d / 1000).toFixed(2));   // 0.00 for a new ride, the total so far on resume
   for (const x of progKeys()) x.setAttribute('aria-pressed', String(progOf(x) === sel));
   level = -1; apply();
   setText('tleft', mmss((NSEG - 1 - r.seg) * r.segS + r.segLeft));
@@ -604,7 +604,7 @@ $btn('skip').onclick = () => {
 $btn('stop').onclick = () => { if (run) armed($('stop'), narrow() ? 'Stop?' : 'Confirm stop', () => finish('stopped'), short()); };
 $btn('connect').onclick = connect;
 let tested = false;   // a "Test a level" value is on the bike, not the program's first level
-$btn('tset').onclick = () => { if (run) return; tested = true; level = clampLvl($field('tl').value); controls(); log('level → ' + level); };
+$btn('tset').onclick = () => { if (run) return; tested = true; level = clampLvl($field('tl').value); misSince = 0; controls(); log('level → ' + level); };
 
 $('grid').onclick = (e) => {
   const b = (e.target as Element).closest<HTMLElement>('.prog');
@@ -687,6 +687,7 @@ function record(r: Rec) {
   if (r.kcal0 == null) r.kcal0 = cur.kcal;
   r.kcal = Math.max(0, cur.kcal - r.kcal0);
   r.samples.push([now, cur.p, cur.c, cur.s, cur.h, Math.round(r.d * 10) / 10]);
+  setText('dist', (r.d / 1000).toFixed(2));
 }
 
 // localStorage is outside the app's control: anything unreadable counts as nothing saved.
@@ -708,7 +709,18 @@ function saveRide(rec: Rec, prog: Program) {
   putRide({ start: rec.start, prog, kcal: rec.kcal, samples: rec.samples, events: rec.events,
     name: `ESX 500 · ${prog} · ${Math.round(rec.samples.length / 60)} min`, saved: false });
   rideMsg('');
+  if (Capacitor.isNativePlatform()) void autoSave(loadRide()!);
   return true;
+}
+// The app's own Documents folder shows in Files as On My iPad › ESX 500 (UIFileSharingEnabled in setup-ios.sh).
+const fitName = (r: LastRide) => 'esx500-' + new Date(r.start).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.fit';
+async function writeFit(r: LastRide) {
+  let b64 = ''; for (const b of buildFit(r)) b64 += String.fromCharCode(b);
+  return (await Filesystem.writeFile({ path: fitName(r), data: btoa(b64), directory: Directory.Documents })).uri;
+}
+async function autoSave(r: LastRide) {
+  try { await writeFit(r); r.saved = true; putRide(r); controls(); log('ride saved to Files: ' + fitName(r)); }
+  catch (e) { log('auto-save failed: ' + errMsg(e)); }   // the ride stays unsaved and Save / share still works
 }
 const rideMsg = (t: string) => setText('ridemsg', t);
 function rideTotals(r: LastRide) {
@@ -728,7 +740,7 @@ function showRide() {
     new Date(r.start).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
     mmss(r.samples.length) + ' moving', rideTotals(r),
   ].join(' · '));
-  $('ridesaved').innerHTML = (r.saved ? 'FIT saved ✓ ' : 'Kept on this device, not on Garmin yet. Save the FIT file, then ') +
+  $('ridesaved').innerHTML = (r.saved ? (Capacitor.isNativePlatform() ? 'FIT saved ✓ in Files › On My iPad › ESX 500. ' : 'FIT saved ✓ ') : 'Kept on this device, not on Garmin yet. Save the FIT file, then ') +
     '<a href="https://connect.garmin.com/modern/import-data" target="_blank" rel="noopener">import it on Garmin Connect</a> ' +
     '(it syncs to Strava if linked) or <a href="https://www.strava.com/upload/select" target="_blank" rel="noopener">upload it to Strava</a>.';
   setText('savefit', r.saved ? 'Share again' : 'Save / share FIT');
@@ -739,19 +751,17 @@ function showRide() {
 
 async function saveFit() {
   const r = loadRide(); if (!r) return;
-  const name = 'esx500-' + new Date(r.start).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.fit';
+  const name = fitName(r);
   try {
-    const bytes = buildFit(r);
     if (Capacitor.isNativePlatform()) {
-      // the app's WebView can't download files, so write it and open the system share sheet
-      let b64 = ''; for (const b of bytes) b64 += String.fromCharCode(b);
-      const { uri } = await Filesystem.writeFile({ path: name, data: btoa(b64), directory: Directory.Cache });
+      // the app's WebView can't download files, so write it (again, in case it was deleted) and open the share sheet
+      const uri = await writeFit(r);
       try { await Share.share({ title: r.name, files: [uri] }); }
       catch (e) { if (/cancel/i.test(errMsg(e))) return; throw e; }   // cancelled: the ride stays unsaved
       r.saved = true; putRide(r); rideMsg(''); controls();
       return;
     }
-    const file = new File([bytes as BlobPart], name, { type: 'application/octet-stream' });
+    const file = new File([buildFit(r) as BlobPart], name, { type: 'application/octet-stream' });
     let shared = false;
     if (navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], title: r.name }); shared = true; }

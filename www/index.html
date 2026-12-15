@@ -191,12 +191,12 @@ body.max main>:not(.top,#bikemsg,#hrmsg,#stage,#progcard.modal,style),body.max .
   </div>
   <div class="stats">
     <div class="stat big"><span><span id="tlabel">Time left</span><span id="recstat"></span></span><b id="tleft">--:--</b><span id="nextinfo"></span></div>
-    <div class="stat lvl"><span>Target level</span><b id="tlev">–</b></div>
-    <div class="stat"><span><span class="blevname">Bike level</span><span id="blevnote"></span></span><b id="blev">–</b></div>
+    <div class="stat lvl"><span><span class="blevname">Level</span><span id="blevnote"></span></span><b id="tlev">–</b></div>
     <div class="stat"><span>Cadence rpm</span><b id="cad">–</b></div>
     <div class="stat"><span>Power W</span><b id="pow">–</b></div>
     <div class="stat"><span>Speed km/h</span><b id="spd">–</b></div>
     <div class="stat"><span>Heart rate<span id="hrsrc"></span></span><b id="hr">–</b></div>
+    <div class="stat"><span>Distance km</span><b id="dist">–</b></div>
   </div>
 </div>
 
@@ -249,7 +249,7 @@ dialog.card{position:static;display:block;width:auto;height:auto;max-width:none;
 
 <details class="card"><summary><b>Bike check</b></summary>
   <h2 style="margin-top:12px">Test a level</h2>
-  <p class="mute" style="margin-top:0">Pedal, set a level and check that the console and the "Bike level" readout follow it. Not available during a ride.</p>
+  <p class="mute" style="margin-top:0">Pedal, set a level and check that the console follows it. If the bike stays at another level, the Level readout says "Bike at …" after 5 s. Not available during a ride.</p>
   <div class="row"><input id="tl" type="number" inputmode="numeric" min="0" max="23" value="3" style="width:80px" aria-label="Level to test"><button id="tset" class="sec" disabled>Set level</button></div>
   <h2 style="margin-top:18px">Bluetooth log</h2>
   <pre id="log" style="font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:260px;overflow:auto;margin:0"></pre>

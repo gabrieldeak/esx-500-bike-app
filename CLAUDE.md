@@ -30,7 +30,10 @@ the target level (0..23).
 - iPad app first built and installed 2026-12-11 (Xcode 27.2, iPad Pro 11" 3rd gen); not yet tested on the bike.
 - The bike's real top level isn't confirmed yet. The owner tests it with "Test a level".
 
-## Heart rate strap (built 2026-12-06, not yet tested with the owner's Garmin HRM 200)
+## Heart rate strap (built 2026-12-06; connects to the owner's Garmin HRM 200 since 2026-12-15)
+
+The HRM 200 must be switched by pressing its button twice: its LED then blinks 3 times instead of 2. In its default (2-blink) mode it connects but refuses to
+send heart rate (it demands pairing, then rejects it and disconnects, in every app on Android and iPad).
 
 Second Bluetooth connection to any strap with the standard Heart Rate service (0x180D, measurement 0x2A37).
 The strap value is used while fresh (< 3 s), otherwise the bike's hand-grip HR (byte 11). The app reconnects
@@ -51,5 +54,8 @@ individuals. Owner steps: `docs/activity-sync.md`. The FIT SDK grows `www/app.js
   load the app offers Resume ride / Keep what was recorded / Discard. Closed time counts as a pause in the file.
 - **Ride safety:** Stop, Next/Finish, mid-ride Disconnect, Discard and anything that replaces an unsaved ride need two taps (3 s window, no confirm() dialogs). Readouts blank while the bike is lost. A bike dropout pauses the ride ("bike" reason) and
   reconnects every 3 s, resuming on success. Disconnecting the bike mid-ride pauses.
+- **iPad auto-save:** in the native app every kept ride is written at once to the app's Documents folder
+  (Files › On My iPad › ESX 500; plist keys in `scripts/setup-ios.sh`) and counts as saved. The Garmin Connect app
+  opens a shared FIT as a course, so the owner imports on connect.garmin.com instead.
 - **Share:** in the browser, `navigator.share({files})`, falling back to a download. In the native app (whose WebView
   can't download), the file is written with `@capacitor/filesystem` and shared with `@capacitor/share`; cancelling leaves the ride unsaved.

@@ -31,6 +31,12 @@ done
 /usr/libexec/PlistBuddy -c "Add :UIStatusBarHidden bool true" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool false" "$PLIST"
 
+echo "    Showing saved rides in the Files app (On My iPad › ESX 500)…"
+for KEY in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace; do
+  /usr/libexec/PlistBuddy -c "Delete :$KEY" "$PLIST" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Add :$KEY bool true" "$PLIST"
+done
+
 echo "    Setting the app icon (optional step)…"
 npx --yes @capacitor/assets@4 generate --ios || echo "    (icon step skipped — the app still works)"
 
