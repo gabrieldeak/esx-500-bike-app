@@ -90,7 +90,7 @@ function fitPanel() {
 }
 vv?.addEventListener('resize', () => { fitPanel(); showFocused(); });
 vv?.addEventListener('scroll', fitPanel);
-for (const f of ['dur', 'lo', 'hi'].map((id) => $field(id) as HTMLInputElement)) {
+for (const f of ['dur', 'lo', 'hi', 'tl'].map((id) => $field(id) as HTMLInputElement)) {
   let fresh = false;
   f.addEventListener('focus', () => { fresh = true; f.select(); showFocused(); });   // keyboard already up: moving between boxes
   f.addEventListener('mouseup', (e) => { if (fresh) { e.preventDefault(); f.select(); } fresh = false; });   // else this tap would drop a caret
@@ -611,6 +611,7 @@ $btn('skip').onclick = () => {
 $btn('stop').onclick = () => { if (run) armed($('stop'), narrow() ? 'Stop?' : 'Confirm stop', () => finish('stopped'), short()); };
 $btn('connect').onclick = connect;
 let tested = false;   // a "Test a level" value is on the bike, not the program's first level
+$field('tl').addEventListener('change', () => { $field('tl').value = String(clampLvl($field('tl').value)); controls(); });
 $btn('tset').onclick = () => { if (run) return; tested = true; level = clampLvl($field('tl').value); misSince = 0; controls(); log('level → ' + level); };
 
 $('grid').onclick = (e) => {

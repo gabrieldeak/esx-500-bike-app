@@ -133,6 +133,7 @@ body.max main>:not(.top,#bikemsg,#hrmsg,#stage,#progcard.modal,style),body.max .
   .screen .fig{height:clamp(150px,24vh,220px)}
   #peek{font-size:13px;min-height:20px;margin-top:2px}
   #pmeta,#seginfo{font-size:13px}
+  .pickkey{flex-wrap:wrap;column-gap:6px}.pickkey #pmeta{order:3;flex-basis:100%}   /* "P2 ⌄" above "20 min · levels 1–10" */
   .ctl{gap:6px;margin-top:10px}
   .ctl button{padding:0 4px}
   .ctl .wide{display:none}
@@ -250,7 +251,7 @@ dialog.card{position:static;display:block;width:auto;height:auto;max-width:none;
 <details class="card"><summary><b>Bike check</b></summary>
   <h2 style="margin-top:12px">Test a level</h2>
   <p class="mute" style="margin-top:0">Pedal, set a level and check that the console follows it. If the bike stays at another level, the Level readout says "Bike at …" after 5 s. Not available during a ride.</p>
-  <div class="row"><input id="tl" type="number" inputmode="numeric" min="1" max="32" value="3" style="width:80px" aria-label="Level to test"><button id="tset" class="sec" disabled>Set level</button></div>
+  <div class="row" style="align-items:flex-end"><div class="stepper"><span class="slabel" id="tll">Level to test</span><div class="sbox"><button class="sec step" data-for="tl" data-d="-1" aria-label="Test level down">−</button><input id="tl" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" min="1" max="32" step="1" value="3" aria-labelledby="tll"><button class="sec step" data-for="tl" data-d="1" aria-label="Test level up">+</button></div></div><button id="tset" class="sec" disabled>Set level</button></div>
   <h2 style="margin-top:18px">Bluetooth log</h2>
   <pre id="log" style="font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:260px;overflow:auto;margin:0"></pre>
 </details>
