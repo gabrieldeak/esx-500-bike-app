@@ -15,7 +15,7 @@
 /* VOICE: gym console, direct. IDEA: the bike's own P1–P12 panel brought back. PICTURE: lit dot-matrix profile in real levels with a moving cursor. COLOUR: console black, LED white, Sportstech red. TYPE: system sans, tabular numbers. LAYOUT: connect bar, profile + readouts, program grid, settings. */
 :root{color-scheme:light dark;--bg:light-dark(#e9ecef,#121417);--panel:light-dark(#fff,#1d2125);--ink:light-dark(#111,#eef1f3);--mute:light-dark(#5a6168,#98a1a9);--red:#e1251b;--dim:light-dark(#cfd4d9,#30363c);--edge:light-dark(#80878e,#6b737b);--warn:light-dark(#9a5b00,#f0b429);--ok:light-dark(#0a7a3d,#4fd48a)}
 *{box-sizing:border-box;min-width:0}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}   /* no double-tap zoom (quick taps on − / + kept zooming the page); pinch-zoom still works */
 body{padding-bottom:var(--kb,0px);margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
 main{max-width:1000px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 h1{font-size:28px;line-height:1.1;margin:0}h2{font-size:18px;margin:0 0 10px}

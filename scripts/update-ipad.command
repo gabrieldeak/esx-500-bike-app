@@ -6,7 +6,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"   # Finder doesn't load the
 finish() { echo; echo "$1"; read -k1 "?Press any key to close."; exit; }
 
 echo "ESX 500: updating the iPad app…"
-ID=$(xcrun devicectl list devices 2>/dev/null | grep -i ipad | grep -w connected | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)
+ID=$(xcrun devicectl list devices 2>/dev/null | grep -i ipad | grep -iwE 'connected|available' | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)
 [ -z "$ID" ] && finish "No iPad found. Plug it in with the cable, unlock it, tap Trust if asked, then double-click this again."
 
 if npm run ios:update -- --target "$ID"; then

@@ -66,6 +66,11 @@ const store = {
 };
 const savedProg = store.get('prog', 'P4');
 sel = isProgram(savedProg) ? savedProg : 'P4';
+// Easiest / Hardest are remembered per program; a program never set up starts from the last values used on any.
+type Lv = 'lo' | 'hi';
+const lvGet = (k: Lv) => store.get(`${k}.${sel}`, store.get(k, k === 'lo' ? '1' : '10'));
+function lvSet(k: Lv, v: string | number) { store.set(`${k}.${sel}`, v); store.set(k, v); }
+function loadLevels() { $field('lo').value = lvGet('lo'); $field('hi').value = lvGet('hi'); setText('setmsg', ''); }
 const DUR_MIN = 5, DUR_MAX = 180;    // workout length in whole minutes, typed or from the quick buttons
 const durOk = (v: string) => /^\d+$/.test(v) && +v >= DUR_MIN && +v <= DUR_MAX;
 $field('dur').value = durOk(store.get('dur', '20')) ? store.get('dur', '20') : '20';
@@ -96,8 +101,7 @@ for (const f of ['dur', 'lo', 'hi', 'tl'].map((id) => $field(id) as HTMLInputEle
   f.addEventListener('mouseup', (e) => { if (fresh) { e.preventDefault(); f.select(); } fresh = false; });   // else this tap would drop a caret
   f.addEventListener('input', () => { const d = f.value.replace(/\D/g, ''); if (d !== f.value) f.value = d; });
 }
-$field('lo').value = store.get('lo', '1');
-$field('hi').value = store.get('hi', '10');
+loadLevels();
 
 function log(s: string) {
   const l = $('log');
@@ -334,7 +338,7 @@ $btn('hrconnect').onclick = async () => {
 
 // ---- Levels and graph ----
 function range(): [number, number] {
-  const lo = clampLvl(store.get('lo', '1')), hi = Math.max(lo, clampLvl(store.get('hi', '10')));   // committed values, not half-typed ones
+  const lo = clampLvl(lvGet('lo')), hi = Math.max(lo, clampLvl(lvGet('hi')));   // committed values, not half-typed ones
   return [lo, hi];
 }
 const lvlFor = (v: number) => { const [lo, hi] = range(); return Math.round(lo + ((v - 1) / 7) * (hi - lo)); };
@@ -559,13 +563,13 @@ async function keepAwake(on: boolean) {
   } catch {}
 }
 function pickProgram(p: Program) {
-  sel = p; store.set('prog', sel); done = null;
+  sel = p; store.set('prog', sel); done = null; loadLevels();
   for (const x of progKeys()) x.setAttribute('aria-pressed', String(progOf(x) === sel));
   peekI = -1; screenHint('');
   controls(); draw();
 }
 function go(r: Run) {                         // start or resume a run
-  done = null; tested = false; screenHint(''); run = r; sel = r.prog;
+  done = null; tested = false; screenHint(''); run = r; sel = r.prog; loadLevels();
   setText('dist', (r.rec.d / 1000).toFixed(2));   // 0.00 for a new ride, the total so far on resume
   for (const x of progKeys()) x.setAttribute('aria-pressed', String(progOf(x) === sel));
   level = -1; apply();
@@ -646,14 +650,14 @@ function commitLevels() {
   if (String(lo) !== loF.value || String(hi) !== hiF.value) note = 'Levels go from 1 to 32.';
   if (hi < lo) { hi = lo; note = 'Hardest raised to match Easiest.'; }
   loF.value = String(lo); hiF.value = String(hi); setText('setmsg', note);
-  store.set('lo', lo); store.set('hi', hi);
+  lvSet('lo', lo); lvSet('hi', hi);
   done = null;
   if (run) apply(); else controls();
   draw();
 }
-for (const id of ['lo', 'hi']) {
+for (const id of ['lo', 'hi'] as const) {
   const f = $field(id);
-  f.addEventListener('input', () => { if (!run && f.value !== '') { store.set(id, f.value); done = null; controls(); draw(); } });
+  f.addEventListener('input', () => { if (!run && f.value !== '') { lvSet(id, f.value); done = null; controls(); draw(); } });
   f.addEventListener('change', commitLevels);
 }
 // Length: preview while typing a valid value; checked and corrected on commit; quick buttons set it at once
