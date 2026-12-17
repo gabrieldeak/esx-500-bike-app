@@ -13,34 +13,38 @@
 
 `F2 <cmd> <len> <payload…> <checksum>`. The checksum is the sum of every earlier byte, AND 0xFF.
 
-## Sequence (captured from the official e-Health app, 2026-12-15, Android HCI snoop log)
+## Sequence (copied from e-Health; iPad capture 2026-12-17, `ehealth-capture-2026-12-17.txt`)
 
 ```
-f2 c1 00 b3                          device info request; the bike answers d1 (below)
-f2 c3 07 01 00 00 00 00 00 00 bd     start          (02 = pause/stop)
-f2 c3 07 04 LL 00 00 00 00 00 CS     set level LL, sent ONCE per change; the bike reports it within ~70 ms
-f2 c3 07 00 00 00 00 00 00 00 bc     plain status request, ~1–2 per second; the bike answers with a d3 data packet
+f2 c1 00 b3                          device info request; the bike answers d1
+f2 c3 07 00 00 00 00 00 00 00 bc     status request, every 1 s; the bike answers with a d3 data packet
+f2 c3 07 01 00 00 00 00 00 00 bd     start; byte 18 of the data packet goes from 02 to 01
+f2 c3 07 04 LL 00 00 00 00 00 CS     set level LL, once per change; the bike reports it in byte 15 within ~100 ms
+f2 c3 07 02 00 00 00 00 00 00 be     stop
 ```
 
-Device info reply seen: `f2 d1 0c 01 01 18 00 00 20 00 00 00 00 00 00 09`. 0x20 = 32 matches e-Health's top level;
-0x18 = 24 is unknown. e-Health offers levels 1–32 and the bike reports 1 as its lowest.
+All writes are write-with-response. Until the bike reports running (byte 18 = 1) it sends 0 power and speed and
+ignores the level, so the app re-sends start every 3 s until it does. The 2026-12-15 attempt sent start 300 ms after
+connecting without checking, and the bike stayed dead.
 
-The app first used qdomyos-zwift's sequence (`c0`, `c1 05 01 ff ff ff ff`, `c4 …`, then `c3 07 04 LL … ff ff` every 200 ms).
-The bike showed the level but the brake barely changed: level 8 in e-Health felt harder than 10 in this app.
-Re-sending the set-level command nonstop is the suspected cause, so the app now copies e-Health
-(and repeats the command only if the bike hasn't reported the level after 2 s).
+In the capture, e-Health at level 1 gave ~40–50 W at ~75 rpm, level 8 ~170 W at ~69 rpm, level 16 ~245 W at ~64 rpm.
+
+qdomyos-zwift's sequence (`c0`, `c1 05 01 ff ff ff ff`, `c4 …`, then `c3 07 04 LL 00 00 00 ff ff` every 250 ms)
+also works, but the brake felt much lighter than in e-Health.
 
 ## Data packet on fff1 (20 bytes)
 
 | Byte(s) | Meaning |
 |---|---|
 | 3, 4 | elapsed minutes, seconds |
+| 5–6 | distance, probably in units of 10 m (big-endian; fits the 2026-12-17 capture) |
 | 7–8 | kcal (big-endian) |
 | 9–10 | power W (big-endian) |
 | 11 | heart rate (0 = none) |
 | 12–13 | speed ×10 km/h (big-endian) |
 | 15 | current resistance level |
 | 17 | cadence rpm |
+| 18 | state: 1 = running, 2 = stopped |
 
 QZ also has a power table for the ESX 500 (resistance 0..10 × cadence 30..100), which could be used to estimate watts.
 

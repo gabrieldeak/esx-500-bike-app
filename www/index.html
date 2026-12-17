@@ -76,9 +76,9 @@ label{display:inline-flex;gap:8px;align-items:center}
 .big{grid-column:1/-1}.big b{font-size:clamp(30px,4.6vw,60px)}
 #peek{min-height:22px;font-size:14px;color:#98a1a9;margin-top:6px}
 .shead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
-.pickkey{display:flex;align-items:baseline;gap:6px;min-width:0;padding:0 10px 0 6px;margin-left:-6px;background:transparent;color:#f2f4f5;text-align:left;border:2px solid transparent}
-.pickkey #pmeta{font-weight:400}.pickkey .chev{width:18px;height:18px;flex:none;align-self:center;color:#98a1a9}
-.pickkey[aria-disabled=true]{cursor:default}.pickkey[aria-disabled=true] .chev{display:none}   /* locked during a ride */.shead #seginfo{margin-left:auto}
+.pickkey{display:flex;align-items:center;gap:6px;min-width:0;padding:2px 8px 2px 10px;line-height:1.2;background:#ffffff14;color:#f2f4f5;text-align:left;border:2px solid #6b737b;border-radius:8px}   /* outlined so it reads as a control */
+.pickkey #pmeta{font-weight:400}.pickkey .chev{width:22px;height:22px;flex:none;align-self:center;color:#f2f4f5}
+.shead #seginfo{margin-left:auto}
 .iconkey{flex:none;width:44px;padding:0;display:grid;place-items:center;background:transparent;color:#f2f4f5;border:2px solid #6d757c}
 .iconkey svg{width:20px;height:20px}.iconkey .out,.stage.max .iconkey .in{display:none}.stage.max .iconkey .out{display:block}
 /* Full-screen ride view: the header stays, the ride panel fills the rest of the screen, the other cards hide */
@@ -196,7 +196,7 @@ body.max main>:not(.top,#bikemsg,#hrmsg,#stage,#progcard.modal,style),body.max .
     <div class="stat"><span>Cadence rpm</span><b id="cad">–</b></div>
     <div class="stat"><span>Power W</span><b id="pow">–</b></div>
     <div class="stat"><span>Speed km/h</span><b id="spd">–</b></div>
-    <div class="stat"><span>Heart rate<span id="hrsrc"></span></span><b id="hr">–</b></div>
+    <div class="stat"><span><span id="hrlbl">Heart rate</span><span id="hrsrc"></span></span><b id="hr">–</b></div>
     <div class="stat"><span>Distance km</span><b id="dist">–</b></div>
   </div>
 </div>

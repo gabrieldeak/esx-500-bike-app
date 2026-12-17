@@ -69,7 +69,7 @@ and opens Xcode. Then:
 5. First time only, on the iPad: turn on Settings → Privacy & Security → Developer Mode (the iPad restarts).
    Then trust your Apple ID under Settings → General → VPN & Device Management.
 
-**Every 7 days** the free signing expires. Plug the iPad in and double-click `scripts/update-ipad.command` (or a link to it on the Desktop): it finds the iPad, builds and installs without opening Xcode. From a terminal, `npm run ios:update` does the same and lets you pick the device.
+**Every 7 days** the free signing expires. Plug the iPad in and double-click `scripts/update-ipad.command` (or a link to it on the Desktop): it finds the iPad, builds and installs without opening Xcode. From a terminal, `npm run ios:update` does the same.
 
 Keep the app on screen during a workout. iPadOS pauses apps in the background, which would stop the program timer.
 
@@ -81,7 +81,8 @@ Keep the app on screen during a workout. iPadOS pauses apps in the background, w
    the app reconnects on its own.
 2. Use **Test a level** to find the range your bike accepts, then set **Easiest** and **Hardest level**.
 3. Pick a program and a length, then tap **Start**. The graph shows the actual levels.
-   Tap a bar to see its level and time.
+   Tap a bar to see its level and time. Every program ends with a 1-minute cool-down at Easiest.
+   Mid-ride, tap the program name (also in full screen) to ease or raise **Easiest** / **Hardest**.
 4. When the program ends (or you tap **Stop** after at least a minute), the **Last ride** card offers
    **Save / share FIT**. Import that file into Garmin Connect or Strava: see `docs/activity-sync.md`.
    **Stop** and **Next** need two taps (Space / N / Esc work from a keyboard or remote). If the bike drops out, the ride pauses and reconnects by itself; if the app is closed

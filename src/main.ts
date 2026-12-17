@@ -27,15 +27,12 @@ const P = {
 type Program = keyof typeof P;
 const isProgram = (p: unknown): p is Program => typeof p === 'string' && p in P;
 const NSEG = 16;
+const COOL = 60;   // seconds of cool-down at Easiest after the last segment (run.seg === NSEG), as e-Health does
 
 // ---- Bike protocol (Sportstech EW-BK, as the official e-Health app speaks it; see docs/protocol.md) ----
 const SVC = '0000fff0-0000-1000-8000-00805f9b34fb';
 const RX  = '0000fff1-0000-1000-8000-00805f9b34fb';
 const TX  = '0000fff2-0000-1000-8000-00805f9b34fb';
-const INIT = [
-  [0xf2,0xc1,0x00,0],              // device info (the bike answers d1)
-  [0xf2,0xc3,0x07,0x01,0,0,0,0,0,0,0],   // start
-];
 const frame = (b: number[]) => { const a = Uint8Array.from(b); a[a.length-1] = b.slice(0,-1).reduce((x,y)=>x+y,0) & 255; return a; };
 const hx = (a: Uint8Array) => Array.from(a, (b) => b.toString(16).padStart(2,'0')).join(' ');
 const clampLvl = (n: unknown) => Math.max(1, Math.min(32, Math.round(Number(n) || 0)));   // e-Health's range
@@ -53,6 +50,7 @@ interface Done { prog: Program; ridden: string; kept: boolean; kind: 'done' | 's
 
 let deviceId: string | null = null, busy = false, level = 1;
 let sentLvl = -1, sentAt = 0, bikeLvl = -1;   // last level sent, when, and what the bike reports
+let bikeRun = -1, startAt = 0;                 // the bike's state byte (1 = running, 2 = stopped), when start was last sent
 let poll: number | undefined, timer: number | undefined, wake: WakeLockSentinel | null = null;
 let sel: Program = 'P4', run: Run | null = null;
 let cur: Reading | null = null;
@@ -116,10 +114,16 @@ async function send(bytes: number[], quiet = false) {
     if (!quiet) log('>> ' + hx(f));
   } catch (e) { log('write failed: ' + errMsg(e)); }
 }
-// Like e-Health: the set-level command (mode 04) once per change, plain status requests (mode 00) in between.
-// Re-sending it nonstop kept the brake from reaching the level. It is repeated only if the bike hasn't taken it after 2 s.
+// As e-Health does (iPad capture 2026-12-17): a status request (mode 00) every second, start (01) once, then
+// the set-level command (04) once per change. The bike gives power, speed and brake control only once it reports
+// running (byte 18 = 1), so start is re-sent every 3 s until it does; the level is re-sent if not taken after 2 s.
 function pollFrame() {
   const now = Date.now();
+  if (bikeRun !== 1) {
+    if (bikeRun < 0 || now - startAt < 3000) return [0xf2,0xc3,0x07,0,0,0,0,0,0,0,0];   // wait for the bike's first reply
+    startAt = now; sentLvl = -1; log('start');
+    return [0xf2,0xc3,0x07,0x01,0,0,0,0,0,0,0];
+  }
   if (level !== sentLvl || (bikeLvl !== level && now - sentAt > 2000)) {
     sentLvl = level; sentAt = now; log('set level ' + level);
     return [0xf2,0xc3,0x07,0x04,clampLvl(level),0,0,0,0,0,0];
@@ -168,7 +172,7 @@ let stale = true;
 const tile = (id: string) => $(id).parentElement as HTMLElement;
 function clearReadouts() {
   for (const id of ['cad', 'pow', 'spd']) setText(id, '–');
-  if (Date.now() - strapAt >= 3000) { setText('hr', '–'); setText('hrsrc', ''); }
+  if (Date.now() - strapAt >= 3000) { setText('hr', '–'); hrSrc(''); }
   tile('tlev').classList.remove('warn'); setText('blevnote', '');
   stale = true;
 }
@@ -177,11 +181,12 @@ function onPacket(dv: DataView) {
   const v = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
   if (v.length !== 20) { log('<< ' + hx(v)); return; }
   stale = false; bikeLvl = v[15];
+  if (v[18] !== bikeRun) { bikeRun = v[18]; log('bike state ' + bikeRun); }
   setText('spd', (((v[12] << 8) | v[13]) / 10).toFixed(1));
   setText('pow', (v[9] << 8) | v[10]);
   const h = hrNow(v[11]);
   setText('hr', h || '–');
-  setText('hrsrc', Date.now() - strapAt < 3000 ? ' · strap' : v[11] ? ' · grips' : '');
+  hrSrc(Date.now() - strapAt < 3000 ? ' · strap' : v[11] ? ' · grips' : '');
   setText('cad', v[17]);
   cur = { at: Date.now(), p: (v[9] << 8) | v[10], c: v[17], s: ((v[12] << 8) | v[13]) / 10, h, kcal: (v[7] << 8) | v[8] };
   // The bike's own level shows only when it hasn't followed the target for 5 s (during a ride or a level test)
@@ -203,14 +208,14 @@ async function bikeStart() {
   try {
     deviceId = bikeDev.id;
     await BleClient.startNotifications(deviceId, SVC, RX, onPacket);
-    for (const b of INIT) { await send(b); await sleep(300); }
-    sentLvl = -1; bikeLvl = -1;      // (re)connected: send the level afresh
+    await send([0xf2,0xc1,0x00,0]);   // device info (the bike answers d1)
+    sentLvl = -1; bikeLvl = -1; bikeRun = -1; startAt = 0;   // (re)connected: start and send the level afresh
     if (!run) level = 1;
     clearInterval(poll);
     poll = window.setInterval(async () => {
       if (busy || !deviceId) return;
       busy = true; await send(pollFrame(), true); busy = false;
-    }, 500);
+    }, 1000);
   } catch (e) { bikeDown(); throw e; }
   bikeMsg(''); screenHint('');
   setConn(true, 'Bike connected'); log('connected to ' + bikeDev.name);
@@ -273,6 +278,8 @@ const HRS = '0000180d-0000-1000-8000-00805f9b34fb';
 const HRM = '00002a37-0000-1000-8000-00805f9b34fb';
 const HR_TIP = 'Garmin HRM 200: press its button twice so its light blinks 3 times (not 2), then try again. Otherwise: wet the pads, close other fitness apps and turn off Bluetooth on other devices that used it.';
 let hrDev: string | null = null, hrUp = false, hrWanted = false, strapHr = 0, strapAt = 0;
+// Short label while a source is shown, so "Heart rate · strap" doesn't wrap and push the number down.
+function hrSrc(src: string) { setText('hrsrc', src); setText('hrlbl', src ? 'HR' : 'Heart rate'); }
 // Strap value while it is fresh, otherwise the bike's hand-grip value.
 const hrNow = (bikeHr: number) => (Date.now() - strapAt < 3000 ? strapHr : bikeHr);
 
@@ -280,7 +287,7 @@ function onHr(dv: DataView) {
   strapHr = dv.getUint8(0) & 1 ? dv.getUint16(1, true) : dv.getUint8(1);   // flags bit 0: 16-bit value
   strapAt = Date.now();
   setText('hr', strapHr || '–');
-  setText('hrsrc', ' · strap');
+  hrSrc(' · strap');
 }
 function showHr(text: string, problem = false) {
   const b = $('hrconnect'), verb = hrWanted ? 'Disconnect' : 'Connect';
@@ -298,7 +305,7 @@ async function hrStart() {
   hrUp = true;
 }
 async function onHrLost() {
-  hrUp = false; strapAt = 0; setText('hrsrc', '');
+  hrUp = false; strapAt = 0; hrSrc('');
   if (!hrWanted) return;
   showHr('Heart rate strap lost. Reconnecting… (using the bike\'s hand grips meanwhile)', true);
   log('HR strap disconnected, reconnecting');
@@ -310,7 +317,7 @@ async function onHrLost() {
 async function disconnectHr() {
   hrWanted = false;
   try { if (hrDev) await BleClient.disconnect(hrDev); } catch {}
-  hrUp = false; strapAt = 0; setText('hrsrc', ''); showHr('');
+  hrUp = false; strapAt = 0; hrSrc(''); showHr('');
 }
 $btn('hrconnect').onclick = async () => {
   if (hrWanted) {
@@ -345,6 +352,8 @@ const lvlFor = (v: number) => { const [lo, hi] = range(); return Math.round(lo +
 // the ride on screen: in progress, or the unfinished one waiting to resume (its length is fixed)
 const onScreen = () => run ?? (done ? null : pending);
 const segSecs = () => onScreen()?.segS ?? (+$field('dur').value * 60) / NSEG;
+// Time to the end of the ride, cool-down included.
+const timeLeft = (r: Run) => r.seg >= NSEG ? r.segLeft : (NSEG - 1 - r.seg) * r.segS + r.segLeft + COOL;
 const mmss = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
 function mini(arr: number[]) {
@@ -392,7 +401,7 @@ function draw() {
     if (cw >= 16) out += `<text x="${x + cw/2}" y="${top + ch - lv*rh - 5}" fill="${isCur ? now : '#98a1a9'}" font-size="11" text-anchor="middle">${lv}</text>`;
   });
   if (view) {
-    const x = left + (view.seg + 1 - view.segLeft / view.segS) * cw;
+    const x = left + Math.min(NSEG, view.seg + 1 - view.segLeft / view.segS) * cw;   // cool-down: at the right edge
     out += `<line x1="${x}" x2="${x}" y1="${top}" y2="${top + ch}" stroke="${now}" stroke-width="2"/>`;
   }
   svg.innerHTML = out;
@@ -435,7 +444,7 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 $btn('max').onclick = () => { setBig(!big); controls(); };
 const stepKeys = Array.from(document.querySelectorAll<HTMLButtonElement>('.step'));   // − / + keys of length and levels
 function controls() {
-  const s = $btn('start'), k = $btn('skip'), st = $('stage'), last = !!run && run.seg === NSEG - 1;
+  const s = $btn('start'), k = $btn('skip'), st = $('stage'), last = !!run && run.seg >= NSEG;
   const unsaved = !run && !!done?.kept && !loadRide()?.saved;   // finished ride not yet on Garmin: saving is the "go"
   if (!s.dataset.armed) s.textContent = !run ? 'Start' : run.paused ? 'Resume' : 'Pause';
   s.classList.toggle('sec', (!!run && !run.paused) || unsaved || (!run && !!pending));
@@ -462,7 +471,6 @@ function controls() {
     b.disabled = f.disabled || (+b.dataset.d! < 0 ? v <= +f.min : v >= +f.max);
   }
   for (const b of progKeys()) b.disabled = !!run;
-  $('pick').setAttribute('aria-disabled', String(!!run));
   $btn('tset').disabled = !deviceId || !!run;                // a test level would override the program mid-ride
   if (deviceId && cur && Date.now() - cur.at > 3000 && !stale) clearReadouts();
   const rec = !!run && !run.paused && !!deviceId && !stale;
@@ -470,7 +478,7 @@ function controls() {
   if (!run) {
     const p = !done && pending;
     setText('tlabel', done ? 'Ridden' : p ? 'Left' : 'Length');
-    setText('tleft', done ? done.ridden : p ? mmss((NSEG - 1 - p.seg) * p.segS + p.segLeft) : mmss(segSecs() * NSEG));
+    setText('tleft', done ? done.ridden : p ? mmss(timeLeft(p)) : mmss(segSecs() * NSEG + COOL));
     if (!s.dataset.armed) setText('seginfo', done ? done.msg : p ? 'Unfinished ride' : deviceId ? 'Ready' : 'Connect the bike to start');
     setText('tlev', tested ? level : lvlFor(P[p ? p.prog : done ? done.prog : sel][0]));   // the first level, before Start
     tile('tlev').classList.toggle('pre', !tested);
@@ -502,7 +510,8 @@ function status() {
     seg = 'Bike lost';
     next = 'Reconnecting' + (lostAt ? ' ' + mmss((Date.now() - lostAt) / 1000) : '…');
   } else if (run.paused) { seg = 'Paused'; next = 'Paused · tap Resume'; }
-  else if (run.seg === NSEG - 1) next = 'Last segment';
+  else if (run.seg >= NSEG) { seg = 'Cool-down'; next = `Ride ends in ${mmss(run.segLeft)}`; }
+  else if (run.seg === NSEG - 1) { next = `Cool-down L${range()[0]} in ${mmss(run.segLeft)}`; soon = run.segLeft <= 10; }
   else {
     const nl = lvlFor(P[run.prog][run.seg + 1]);
     if (nl !== level) { next = `Next L${nl} in ${mmss(run.segLeft)}`; soon = run.segLeft <= 10; }
@@ -515,7 +524,7 @@ let chgTimer: number | undefined;
 function apply() {
   if (!run) return;
   const prev = level;
-  level = lvlFor(P[run.prog][run.seg]);
+  level = run.seg >= NSEG ? range()[0] : lvlFor(P[run.prog][run.seg]);
   setText('tlev', level);
   if (prev !== level) {                       // flag the resistance change on the Level tile for 3 s
     const t = tile('tlev'); t.classList.add('chg');
@@ -523,7 +532,7 @@ function apply() {
     if (prev >= 0 && !run.paused) navigator.vibrate?.(200);
   }
   misSince = 0;
-  log('segment ' + (run.seg + 1) + ' → level ' + level);
+  log((run.seg >= NSEG ? 'cool-down' : 'segment ' + (run.seg + 1)) + ' → level ' + level);
   status();
 }
 function tick() {
@@ -532,20 +541,20 @@ function tick() {
   run.segLeft -= 1;
   if (run.segLeft <= 0) {
     run.seg++;
-    if (run.seg >= NSEG) { finish('done'); return; }
-    run.segLeft += run.segS; apply(); saveRun();   // carry the fraction: 16 segments rarely divide the length into whole seconds
+    if (run.seg > NSEG) { finish('done'); return; }
+    run.segLeft += run.seg === NSEG ? COOL : run.segS; apply(); saveRun();   // carry the fraction: 16 segments rarely divide the length into whole seconds
   }
   if (++run.n % 15 === 0) saveRun();
-  setText('tleft', mmss((NSEG - 1 - run.seg) * run.segS + run.segLeft));
+  setText('tleft', mmss(timeLeft(run)));
   status(); controls(); draw();
 }
 // Straight to the next segment, also while paused (the ticking clock is stopped then).
 function skipSegment() {
   if (!run) return;
-  if (run.seg >= NSEG - 1) { finish('done'); return; }
-  run.seg++; run.segLeft = run.segS;
+  if (run.seg >= NSEG) { finish('done'); return; }
+  run.seg++; run.segLeft = run.seg === NSEG ? COOL : run.segS;
   apply(); saveRun();
-  setText('tleft', mmss((NSEG - 1 - run.seg) * run.segS + run.segLeft));
+  setText('tleft', mmss(timeLeft(run)));
   controls(); draw();
 }
 // A ride under a minute isn't kept: say so before the confirming tap.
@@ -573,7 +582,7 @@ function go(r: Run) {                         // start or resume a run
   setText('dist', (r.rec.d / 1000).toFixed(2));   // 0.00 for a new ride, the total so far on resume
   for (const x of progKeys()) x.setAttribute('aria-pressed', String(progOf(x) === sel));
   level = -1; apply();
-  setText('tleft', mmss((NSEG - 1 - r.seg) * r.segS + r.segLeft));
+  setText('tleft', mmss(timeLeft(r)));
   clearInterval(timer); timer = window.setInterval(tick, 1000);
   setBig(true); saveRun(); keepAwake(true); controls(); draw();
 }
@@ -609,7 +618,7 @@ $btn('start').onclick = () => {
 $btn('skip').onclick = () => {
   if (!run) return;
   const sh = narrow();
-  if (run.seg === NSEG - 1) armed($('skip'), sh ? 'Finish?' : 'Confirm finish', () => finish('done'), short());
+  if (run.seg >= NSEG) armed($('skip'), sh ? 'Finish?' : 'Confirm finish', () => finish('done'), short());
   else armed($('skip'), sh ? 'Skip?' : 'Confirm next', skipSegment);
 };
 $btn('stop').onclick = () => { if (run) armed($('stop'), narrow() ? 'Stop?' : 'Confirm stop', () => finish('stopped'), short()); };
@@ -624,13 +633,13 @@ $('grid').onclick = (e) => {
   pickProgram(progOf(b));
   if (pc.classList.contains('modal')) pc.close();
 };
-// The program name on the screen opens the program card as a panel (programs are locked during a ride)
+// The program name on the screen opens the program card as a panel. During a ride the programs are locked
+// but Easiest/Hardest stay open, so the level can be eased or raised without leaving full screen.
 const pc = $('progcard') as HTMLDialogElement;
 $btn('pick').onclick = () => {
-  if (run) return;
   pc.removeAttribute('open');      // not close(): its late close event would undo the panel
   pc.classList.add('modal'); pc.showModal();
-  progKeys().find((b) => progOf(b) === sel)?.focus();
+  (run ? stepKeys.find((b) => b.dataset.for === 'lo') : progKeys().find((b) => progOf(b) === sel))?.focus();   // not the field: it would pop up the keyboard mid-ride
 };
 pc.addEventListener('close', () => {
   if (!pc.classList.contains('modal')) return;
@@ -810,8 +819,7 @@ function saveRun() {
 function showResume() {
   $('resume').hidden = !pending;
   if (!pending) return;
-  const left = (NSEG - 1 - pending.seg) * pending.segS + pending.segLeft;
-  setText('resumesum', `${pending.prog}, segment ${pending.seg + 1} of ${NSEG}, ${mmss(left)} left, ` +
+  setText('resumesum', `${pending.prog}, ${pending.seg >= NSEG ? 'cool-down' : `segment ${pending.seg + 1} of ${NSEG}`}, ${mmss(timeLeft(pending))} left, ` +
     `${mmss(pending.rec.samples.length)} recorded.`);
   $btn('resumego').disabled = !deviceId;
   if (!$('resumego').dataset.armed && !$('resumesave').dataset.armed && !$('resumedrop').dataset.armed)

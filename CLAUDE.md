@@ -18,9 +18,11 @@ and develops on a Mac with Xcode and Android Studio.
 ## Bike protocol
 
 See `docs/protocol.md`. In short: service FFF0, write FFF2, notify FFF1, frames start F2 and end
-with a sum checksum. Copied from the official e-Health app (HCI snoop capture, 2026-12-15): after start-up, a plain
-status request every 500 ms and the set-level command (levels 1..32) only once per change. Sending the level
-nonstop, as qdomyos-zwift does, left the brake far too light.
+with a sum checksum. The app copies e-Health, from an iPad capture on 2026-12-17 (`docs/ehealth-capture-2026-12-17.txt`):
+device info, a status request every second, start, then the set-level command once per change. The bike only gives
+power/speed and follows the level once it reports running (byte 18 = 1), so start is re-sent until it does. The first
+e-Health copy (2026-12-15) sent start too early, unchecked, and left power, speed and the brake dead.
+qdomyos-zwift's way (c0/c1/c4, level every 250 ms) worked but the brake felt too light. Tested on the iPad 2026-12-17: level 1 ≈ 39 W, level 8 ≈ 166–180 W, as in e-Health.
 
 ## Status
 
@@ -29,6 +31,8 @@ nonstop, as qdomyos-zwift does, left the brake far too light.
 - The program shapes in `P` in `src/main.ts` were copied by eye from the console's printed icons (16 segments, intensity 1..8).
   The intensity is mapped linearly onto the Easiest..Hardest range.
 - iPad app first built and installed 2026-12-11 (Xcode 27.2, iPad Pro 11" 3rd gen); not yet tested on the bike.
+- After the 16 segments comes a 1-minute cool-down at Easiest (`COOL`, `run.seg === NSEG`), as in e-Health.
+  Easiest/Hardest can be changed mid-ride from the program-name button (the program itself stays locked).
 - The bike's real top level isn't confirmed yet. The owner tests it with "Test a level".
 
 ## Heart rate strap (built 2026-12-06; connects to the owner's Garmin HRM 200 since 2026-12-15)

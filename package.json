@@ -5,7 +5,7 @@
   "scripts": {
     "build": "tsc && esbuild src/main.ts --bundle --format=iife --target=es2020,safari15 --minify --outfile=www/app.js",
     "ios:setup": "bash scripts/setup-ios.sh",
-    "ios:update": "npm run build && npx cap run ios",
+    "ios:update": "zsh scripts/update-ipad.command",
     "serve": "npx --yes http-server www -p 8080 -c-1",
     "test": "tsc && node --test",
     "typecheck": "tsc"
